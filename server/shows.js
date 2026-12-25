@@ -42,4 +42,4 @@ export async function tick() {
   if (cfg.cf.token) for (const p of await q('SELECT * FROM posts WHERE NOT ready AND clip_uid IS NOT NULL AND NOT hidden LIMIT 20')) await clipReady(p).catch(() => {});
   await q(`DELETE FROM posts WHERE NOT ready AND created_at<now()-interval '1 day'`); await q(`DELETE FROM notices WHERE created_at<now()-interval '60 days'`);
 }
-export async function loadSettings() { for (const r of await q('SELECT * FROM settings')) if (['djShare', 'passOff', 'notice', 'demos'].includes(r.key)) cfg[r.key] = r.value; }
+export async function loadSettings() { for (const r of await q('SELECT * FROM settings')) if (['djShare', 'passOff', 'vipMin', 'vipHour', 'notice', 'demos'].includes(r.key)) cfg[r.key] = r.value; }

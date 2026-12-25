@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS orders(
  tier text NOT NULL CHECK(tier IN('std','vip')), amount int NOT NULL, upgrade boolean NOT NULL DEFAULT false, promo text, status text NOT NULL DEFAULT 'pending'
  CHECK(status IN('pending','paid','expired','refund_due','refunded')), hold_until timestamptz NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(), paid_at timestamptz);
--- One order can cover several nights (a 4-night pass), so seats are held per night.
+-- One order can cover several nights (a 4-week pass), so seats are held per night.
 CREATE TABLE IF NOT EXISTS seats(order_id uuid NOT NULL REFERENCES orders, event_id uuid NOT NULL REFERENCES events, tier text NOT NULL, share int NOT NULL, counts boolean NOT NULL DEFAULT true, PRIMARY KEY(order_id,event_id));
 CREATE INDEX IF NOT EXISTS seats_event ON seats(event_id,tier);
 CREATE TABLE IF NOT EXISTS posts(id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, author text NOT NULL, body text NOT NULL,

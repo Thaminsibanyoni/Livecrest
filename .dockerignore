@@ -1,0 +1,8 @@
+.git
+node_modules
+.env
+*.log
+.devdb
+preview
+test
+src

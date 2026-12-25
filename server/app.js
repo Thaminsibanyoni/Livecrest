@@ -10,6 +10,8 @@ import { limit, sameSite, userOf } from './security.js';
 import { auth } from './auth.js';
 import { shop, paystackHook } from './shop.js';
 import { live, attachChat, tidy } from './live.js';
+import compression from 'compression';
+import { share } from './share.js';
 import { social } from './social.js';
 import { loadSettings, tick } from './shows.js';
 import { listen } from './audio.js';
@@ -31,8 +33,10 @@ api.use(limit('api', 6000, 60), sameSite, (req, res, next) => req.method === 'PO
 api.use('/auth', auth); api.use('/admin', admin); api.use(shop); api.use(live); api.use(feed); api.use(social);
 api.use((_q, res) => res.status(404).json({ error: 'Not found.' }));
 app.use('/api', api);
-app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), '../public'), { dotfiles: 'ignore', maxAge: prod ? '5m' : 0 }));
-app.use((_q, res) => res.status(404).type('txt').send('Not found'));
+app.use(share);
+app.use(compression()); // only for the public files below, never for private answers
+app.use(express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), '../public'), { dotfiles: 'ignore', setHeaders: (res, f) => { if (prod) res.setHeader('Cache-Control', /\.(jpg|png)$|vendor/.test(f) ? 'public, max-age=604800' : 'no-cache'); } }));
+app.use((_q, res) => res.status(404).type('html').send(`<!DOCTYPE html><html lang="en-ZA"><head><meta charset="utf-8"><title>Page not found</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div class="pad doc"><h1>This page is not here</h1><p>The link may be old, or the show may be over.</p><p><a class="btn" href="/">See the shows</a></p></div></body></html>`));
 app.use((e, req, res, _n) => {
   if (e instanceof ZodError) return res.status(400).json({ error: e.issues[0]?.message?.startsWith('Invalid') ? `Check this field: ${e.issues[0].path.join('.') || 'form'}` : e.issues[0]?.message || 'Check the form.' });
   const s = e.status || 500; if (s >= 500) console.error(req.method, req.path, e.message);

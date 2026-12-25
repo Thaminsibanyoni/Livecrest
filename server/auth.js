@@ -20,7 +20,7 @@ async function link(user, kind) {
   const url = `${cfg.origin}/#${kind}-${t}`;
   await mail(user.email, kind === 'reset' ? `Reset your ${cfg.name} password` : `Confirm your ${cfg.name} email`, `Hi ${user.name},\n\nOpen this link to ${kind === 'reset' ? 'choose a new password. It works for 30 minutes' : 'confirm your email. It works for 24 hours'}:\n${url}\n\nIf this wasn't you, ignore this email.`);
 }
-auth.get('/me', async (req, res) => { const u = me(req.user); if (u) { if (!u.handle) { u.handle = newHandle(u.name); await q('UPDATE users SET handle=$2 WHERE id=$1 AND handle IS NULL', [u.id, u.handle]); } u.unread = await unread(u.id); u.blocks = (await q('SELECT handle FROM blocks JOIN users ON users.id=target_id WHERE user_id=$1', [u.id])).map(r => r.handle); } res.json({ user: u, notice: cfg.notice, passOff: cfg.passOff, demos: cfg.demos }); });
+auth.get('/me', async (req, res) => { const u = me(req.user); if (u) { if (!u.handle) { u.handle = newHandle(u.name); await q('UPDATE users SET handle=$2 WHERE id=$1 AND handle IS NULL', [u.id, u.handle]); } u.unread = await unread(u.id); u.blocks = (await q('SELECT handle FROM blocks JOIN users ON users.id=target_id WHERE user_id=$1', [u.id])).map(r => r.handle); } res.json({ user: u, company: cfg.company, notice: cfg.notice, passOff: cfg.passOff, vipMin: cfg.vipMin, vipHour: cfg.vipHour, demos: cfg.demos }); });
 auth.post('/register', limit('reg', 120, 3600), async (req, res) => {
   const b = z.object({ name: z.string().trim().min(2).max(40).regex(/^[\p{L}\p{M}\p{N} .'’-]+$/u, 'Use letters and numbers in your name.'), email, pass, consent: z.literal(true) }).parse(req.body); strong(b.pass);
   const pw = await hashPass(b.pass), id = uuid();
@@ -34,7 +34,10 @@ auth.post('/verify', limit('ver', 200, 3600), async (req, res) => {
   const t = z.string().max(100).parse(req.body?.token);
   const [r] = await q(`DELETE FROM mail_tokens WHERE hash=$1 AND kind='verify' AND expires_at>now() RETURNING user_id`, [sha(t)]);
   if (!r) throw new Bad(400, 'That link is old or already used.');
-  await q('UPDATE users SET verified=true WHERE id=$1', [r.user_id]); await notify([r.user_id], 'tickets', 'Welcome. Follow a performer to hear when they go live.', 'feed', { once: 'welcome' }); res.json({ ok: true });
+  const u = await one('UPDATE users SET verified=true WHERE id=$1 RETURNING *', [r.user_id]);
+  // The owner's address gets one more link, to choose the password. Finishing that makes it the first admin, so nobody can register it first and keep a password they know.
+  if (cfg.admin && u.email === cfg.admin) await link(u, 'reset').catch(e => console.error('mail', e.message));
+  await notify([r.user_id], 'tickets', 'Welcome. Follow a performer to hear when they go live.', 'feed', { once: 'welcome' }); res.json({ ok: true });
 });
 auth.post('/login', limit('login', 200, 900), async (req, res) => {
   const b = z.object({ email, pass: z.string().max(128), code: code.optional() }).parse(req.body);
@@ -65,7 +68,7 @@ auth.post('/reset', limit('reset', 60, 3600), async (req, res) => {
   await inTx(async t => {
     const [r] = await t(`DELETE FROM mail_tokens WHERE hash=$1 AND kind='reset' AND expires_at>now() RETURNING user_id`, [sha(b.token)]);
     if (!r) throw new Bad(400, 'That link is old or already used.');
-    await t('UPDATE users SET pass=$2,verified=true WHERE id=$1', [r.user_id, pw]); await t('DELETE FROM sessions WHERE user_id=$1', [r.user_id]);
+    await t('UPDATE users SET pass=$2,verified=true WHERE id=$1', [r.user_id, pw]); await t('DELETE FROM sessions WHERE user_id=$1', [r.user_id]); if (cfg.admin) await t(`UPDATE users SET role='admin' WHERE id=$1 AND email=$2 AND NOT EXISTS(SELECT 1 FROM users WHERE role='admin')`, [r.user_id, cfg.admin]);
   });
   res.json({ ok: true });
 });

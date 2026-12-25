@@ -9,11 +9,14 @@ export const cfg = {
   key: Buffer.from(e.ENCRYPTION_KEY || (prod ? '' : '00'.repeat(32)), 'hex'),
   proxies: Number(e.TRUST_PROXY || 0),
   paystack: e.PAYSTACK_SECRET_KEY, paystackHook: e.PAYSTACK_WEBHOOK_SECRET,
+  admin: (e.ADMIN_EMAIL || '').trim().toLowerCase(),
   resend: e.RESEND_API_KEY, mailFrom: e.MAIL_FROM,
   cf: { account: e.CF_ACCOUNT_ID, token: e.CF_API_TOKEN, customer: e.CF_CUSTOMER_CODE, kid: e.CF_SIGNING_KEY_ID, pem: e.CF_SIGNING_KEY_PEM },
+  company: { name: e.COMPANY_NAME, reg: e.COMPANY_REG, address: e.COMPANY_ADDRESS, phone: e.COMPANY_PHONE, email: e.SUPPORT_EMAIL, officer: e.INFORMATION_OFFICER },
   vapid: { pub: e.VAPID_PUBLIC_KEY, key: e.VAPID_PRIVATE_KEY },
-  // These four can be changed in the Admin portal.
-  djShare: 0.7, passOff: 0.2, notice: '', demos: true,
+  // These can be changed in the Admin portal.
+  djShare: 0.7, passOff: 0.2, vipMin: 80000, vipHour: 20000, // cents: VIP is R200 an hour and never under R800
+  notice: '', demos: true,
 };
 if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
 if (prod) {
@@ -21,3 +24,4 @@ if (prod) {
   if (miss.length) throw Error('Missing settings: ' + miss.join(', '));
   if (!cfg.origin.startsWith('https://')) throw Error('APP_ORIGIN must use https in production');
 }
+export const vipFloor = hours => Math.max(cfg.vipMin, cfg.vipHour * hours);

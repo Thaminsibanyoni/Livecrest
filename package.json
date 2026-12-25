@@ -7,9 +7,11 @@
     "start": "node server/index.js",
     "dev": "node server/index.js",
     "test": "node --test test/app.test.js",
-    "admin": "node server/make-admin.js"
+    "admin": "node server/make-admin.js",
+    "css": "tailwindcss -i src/app.css -o public/app.css --minify"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "pg": "^8.23.1",
@@ -18,7 +20,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4"
+    "@electric-sql/pglite": "^0.6.4",
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   },
   "private": true,
   "type": "module",

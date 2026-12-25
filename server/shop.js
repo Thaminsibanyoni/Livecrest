@@ -39,7 +39,7 @@ async function quote(t, user, b, lock) {
     const [has] = await t('SELECT tier FROM tickets WHERE user_id=$1 AND event_id=$2 AND NOT revoked', [user.id, e.id]);
     if (b.upgrade ? has?.tier !== 'std' : has) throw new Bad(409, b.upgrade ? 'Only a standard ticket can be upgraded.' : 'You already have a ticket for ' + (b.pass ? 'one of these nights.' : 'this show.'));
     if (await taken(t, e, b.tier, id)) throw new Bad(409, b.upgrade ? 'VIP is sold out.' : 'Sold out.');
-    const base = b.upgrade ? Math.max(0, e.price_vip - e.price_std) : e['price_' + b.tier]; full += base; e.share = Math.round(base * (b.pass ? 1 - PASS.off : 1) * (1 - cut)); amount += e.share;
+    const base = b.upgrade ? Math.max(0, e.price_vip - e.price_std) : e['price_' + b.tier]; full += base; e.share = Math.round(base * (b.pass && b.tier === 'std' ? 1 - PASS.off : 1) * (1 - cut)); amount += e.share;
   }
   return { id, es, amount, full };
 }

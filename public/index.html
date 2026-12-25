@@ -2,12 +2,12 @@
 <html lang="en-ZA"><head><meta charset="utf-8"><title>Livecrest</title>
 <meta name="claude:search" content="A ticketed live music platform in charcoal with gold and silver sparkle, laid out like a music app. People search festive and weekly shows, buy standard or VIP tickets, watch live on a big concert stage with hearts and floating comments, and follow a social feed. Performers send demos and run shows from a studio; organisers use a control room. Similar to a virtual concert venue or livestream app.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#161619">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="description" content="Live shows from South African DJs, artists and bands. Listen at home on your TV or speakers, or watch as VIP and talk to the performer."><link rel="icon" href="img/icon-192.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap">
 <link rel="stylesheet" href="app.css"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="img/icon-192.png"></head><body>
-<div id="shell"><aside id="side"><a href="#shows" class="logo"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 13v-2M8 18V6M14 22V2M20 17V7M26 20V4M32 14v-4"/></svg>Livecrest</a><nav id="nav"></nav><div id="week"></div></aside>
-<div id="col"><header id="bar"><a href="#shows" class="logo small"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 13v-2M8 18V6M14 22V2M20 17V7M26 20V4M32 14v-4"/></svg><span>Livecrest</span></a><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search shows, performers, styles" aria-label="Search shows"></label><div id="found" hidden></div><div id="who"></div></header>
-<main id="main"><p class="pad">Opening the doors</p></main></div></div>
+<a class="skip" href="#main" id="skip">Skip to content</a><div id="offline" role="status">You are offline. We will reconnect by ourselves.</div><div id="shell"><aside id="side"><a href="#shows" class="logo"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 13v-2M8 18V6M14 22V2M20 17V7M26 20V4M32 14v-4"/></svg>Livecrest</a><nav id="nav"></nav><div id="week"></div></aside>
+<div id="col"><header id="bar"><a href="#shows" class="logo small" aria-label="Livecrest, shows"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 13v-2M8 18V6M14 22V2M20 17V7M26 20V4M32 14v-4"/></svg><span>Livecrest</span></a><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search" aria-label="Search shows, performers and styles"></label><div id="found" hidden></div><div id="who"></div></header>
+<main id="main" tabindex="-1"><p class="pad">Opening the doors</p></main></div></div>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="sound.js"></script><script src="stage.js"></script><script src="app.js"></script><script src="social.js"></script>
+<script src="sound.js"></script><script src="stage.js"></script><script src="app.js"></script><script src="social.js"></script><script src="info.js"></script>
 </body></html>

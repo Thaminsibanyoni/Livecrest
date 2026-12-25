@@ -25,4 +25,4 @@
 
 Not covered: screen recording cannot be stopped, a signed video link can be passed on until it ends, and large traffic floods need a service such as Cloudflare in front. No system is unhackable. Before taking serious money, have an independent security tester check the live site.
 
-Keep dependencies current (`npm audit`), restrict who has the Render, Paystack and Cloudflare logins, and turn on two-step sign-in for all three.
+Keep dependencies current (`npm audit`), restrict who has the Railway, Paystack and Cloudflare logins, and turn on two-step sign-in for all three.

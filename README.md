@@ -1,6 +1,6 @@
 # Livecrest
 
-Ticketed live shows for DJs, artists and bands: a concert stage, standard and VIP tickets, live comments and hearts, a social feed, weekly shows with 4-night passes, a performer studio and a control room.
+Ticketed live shows for DJs, artists and bands: a concert stage, standard and VIP tickets, live comments and hearts, a social feed, weekly shows with 4-week passes, a performer studio and a control room.
 
 ## Try it on a computer
 
@@ -9,14 +9,18 @@ Ticketed live shows for DJs, artists and bands: a concert stage, standard and VI
 
 Open http://localhost:3000. Without settings it uses a temporary built-in database, prints emails in the terminal and confirms tickets without payment. Data disappears when it stops. `npm test` runs the security and money tests.
 
+## Change the look
+
+The theme is `src/app.css`, built with Tailwind CSS. Edit it and run `npm run css`, which writes `public/app.css`.
+
 ## Go live
 
-1. Put this folder in a private GitHub repository. In Render choose New, Blueprint, and select it.
+1. Railway: new project, deploy this GitHub repository (it builds the `Dockerfile`, which includes ffmpeg), then add a Postgres database. In the service set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`, the health check path to `/healthz`, one replica only (live chat is kept in one server's memory), and serverless sleep off. Turn on database backups.
 2. Fill in the settings listed in `.env.example`.
 3. Paystack: finish business verification, create a webhook signing secret, and set the webhook address to `https://your-domain/hooks/paystack`.
 4. Resend: verify your domain so ticket emails arrive.
 5. Cloudflare Stream: create an API token with Stream edit rights, then call `POST /accounts/ACCOUNT/stream/keys` once and save `id` and `pem`.
-6. Register on the site, confirm your email, then in the Render shell run `npm run admin -- you@example.com`. Sign in and turn on two-step sign-in under Account.
+6. Set `ADMIN_EMAIL` to your own address before you register. Register and confirm it: a second email lets you choose your password, and that makes the account the first admin. Sign in and turn on two-step sign-in under Settings. (`npm run admin -- you@example.com` in the Railway shell does the same.)
 7. Do a full rehearsal: real card payment, stream from OBS, watch on a phone on mobile data.
 
 ## What talks to what
@@ -26,7 +30,11 @@ Open http://localhost:3000. Without settings it uses a temporary built-in databa
 - **Going live:** the performer's stream is made when they first open their key. Go live works only when the stream is really arriving, then ticket holders and followers are told.
 - **Notifications:** saved for the bell, sent at once to open pages, and to phones that allowed it (needs the VAPID keys). An hour before each show, ticket holders are reminded.
 - **Clips** go straight from the phone to Cloudflare Stream and appear when ready.
-- **Admin, Settings** changes the performer share for new shows, the pass discount, the site message and whether demos are open.
+- **Admin, Settings** changes the performer share for new shows, the 4-week discount, the lowest VIP price and VIP price per hour, the site message and whether demos are open.
+
+## Before the first sale
+
+The Terms, Privacy and Refunds pages (`public/info.js`) are drafts written for this product. Have a South African lawyer check them, fill in the company details in the settings, and register the information officer with the Information Regulator.
 
 ## Run a show
 

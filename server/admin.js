@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { cfg } from './config.js';
+import { cfg, vipFloor } from './config.js';
 import { inTx, one, q } from './db.js';
 import { ffmpeg } from './audio.js';
 import { watching } from './live.js';
@@ -24,7 +24,7 @@ admin.get('/', async (_r, res) => {
     refunds: await q(`SELECT r.id,r.amount,r.why,r.status,u.email,e.title FROM refunds r JOIN orders o ON o.id=r.order_id JOIN users u ON u.id=o.user_id JOIN events e ON e.id=coalesce(r.event_id,o.event_id) WHERE r.status<>'done' ORDER BY r.created_at LIMIT 200`),
     days: await q(`SELECT to_char(d,'YYYY-MM-DD') AS day,coalesce((SELECT sum(amount)::int FROM orders WHERE status='paid' AND (paid_at AT TIME ZONE 'Africa/Johannesburg')::date=d::date),0) AS sales FROM generate_series((now() AT TIME ZONE 'Africa/Johannesburg')::date-13,(now() AT TIME ZONE 'Africa/Johannesburg')::date,'1 day') d ORDER BY d`),
     promos: await q(`SELECT p.*,(SELECT count(*)::int FROM orders WHERE promo=p.code AND status='paid') AS used FROM promos p ORDER BY expires_at DESC LIMIT 50`),
-    settings: { djShare: cfg.djShare, passOff: cfg.passOff, notice: cfg.notice, demos: cfg.demos },
+    settings: { djShare: cfg.djShare, passOff: cfg.passOff, vipMin: cfg.vipMin, vipHour: cfg.vipHour, notice: cfg.notice, demos: cfg.demos },
     audit: await q(`SELECT a.action,a.ip,a.at,u.name FROM audit a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 40`) });
 });
 admin.post('/review', async (req, res) => {
@@ -43,7 +43,8 @@ admin.post('/review', async (req, res) => {
 });
 admin.post('/events', async (req, res) => {
   const s = (a, b) => z.string().trim().min(a).max(b), n = (a, b) => z.number().int().min(a).max(b);
-  const b = z.object({ title: s(3, 60), dj: z.uuid(), genre: s(2, 40), town: s(2, 60), blurb: s(10, 300), bpm: n(60, 200), starts_at: z.iso.datetime(), hours: n(1, 12), weeks: n(1, 13).default(1), price_std: n(0, 1e6), price_vip: n(0, 1e6), cap_std: n(1, 1e5), cap_vip: n(0, 2000), lineup: z.array(z.object({ name: s(2, 40), kind: z.enum(['DJ', 'Artist', 'Band']), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })).max(20).default([]) }).parse(req.body);
+  const b = z.object({ title: s(3, 60), dj: z.uuid(), genre: s(2, 40), town: s(2, 60), blurb: s(10, 300), bpm: n(60, 200), starts_at: z.iso.datetime(), hours: n(1, 12), weeks: n(1, 13).default(1), price_std: n(0, 1e6), price_vip: n(0, 5e6), cap_std: n(1, 1e5), cap_vip: n(0, 2000), lineup: z.array(z.object({ name: s(2, 40), kind: z.enum(['DJ', 'Artist', 'Band']), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })).max(20).default([]) }).parse(req.body);
+  if (b.price_vip < vipFloor(b.hours)) throw new Bad(400, `VIP for ${b.hours} hour${b.hours > 1 ? 's' : ''} must be R${vipFloor(b.hours) / 100} or more.`);
   const dj = await one(`SELECT a.stage_name FROM users u JOIN applications a ON a.user_id=u.id AND a.status='approved' WHERE u.id=$1 AND u.role='dj' LIMIT 1`, [b.dj]); if (!dj) throw new Bad(400, 'Choose an approved performer.');
   const start = new Date(b.starts_at); if (start < new Date()) throw new Bad(400, 'The show must start in the future.');
   // Weekly shows: one row per night, tied together by a series. South Africa has no clock changes, so 7 days is always the same local time.
@@ -73,7 +74,7 @@ admin.post('/promo', async (req, res) => {
 });
 admin.post('/promo/active', async (req, res) => { const b = z.object({ code: z.string().max(20), on: z.boolean() }).parse(req.body); await q('UPDATE promos SET active=$2 WHERE code=$1', [b.code, b.on]); await audit(req, 'promo_switch', b); res.json({ ok: true }); });
 admin.post('/settings', async (req, res) => {
-  const b = z.object({ djShare: z.number().min(0).max(1), passOff: z.number().min(0).max(.9), notice: z.string().trim().max(200), demos: z.boolean() }).parse(req.body);
+  const b = z.object({ djShare: z.number().min(0).max(1), passOff: z.number().min(0).max(.9), vipMin: z.number().int().min(0).max(1e6), vipHour: z.number().int().min(0).max(1e6), notice: z.string().trim().max(200), demos: z.boolean() }).parse(req.body);
   for (const [k, v] of Object.entries(b)) await q('INSERT INTO settings VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=$2', [k, JSON.stringify(v)]); Object.assign(cfg, b); await audit(req, 'settings_changed', b); res.json({ ok: true });
 });
 admin.post('/announce', async (req, res) => {
