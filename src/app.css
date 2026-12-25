@@ -80,8 +80,8 @@ body{background:radial-gradient(60rem 40rem at 88% -8%,#ccb07c1f,transparent 65%
 .card,.item,.box,.post,.sug,.tier,.stats .box{@apply rounded-3xl shadow-float ring-1 ring-white/10}
 .card,.item,.box,.post{@apply bg-linear-to-b from-[#2b2b31] to-[#202025]}
 .card,.item,.tier{@apply transition duration-500 ease-out}
-.card,.item{animation:float 7s ease-in-out infinite}.card:nth-child(2n),.item:nth-child(2n){animation-delay:-2.4s}.card:nth-child(3n),.item:nth-child(3n){animation-delay:-4.8s}
-@keyframes float{0%,100%{translate:0 0}50%{translate:0 -7px}}
+.card,.item{animation:float 7s ease-in-out infinite}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -5px}}
 .card:focus-within,.item:focus-within{animation-play-state:paused}
 @media(hover:hover){.card:hover,.item:hover{animation-play-state:paused;scale:1.012;@apply shadow-lift}}
 .hero{@apply rounded-[30px] shadow-float ring-1 ring-white/10}.card .pic{@apply m-2.5 mb-0 overflow-hidden rounded-2xl}
@@ -93,3 +93,25 @@ body{background:radial-gradient(60rem 40rem at 88% -8%,#ccb07c1f,transparent 65%
 @media(prefers-reduced-motion:reduce){.card,.item{animation:none!important}}
 #bar{margin:0 -16px;padding-inline:16px;background:linear-gradient(#161619 60%,#16161900)}.card .buy{grid-template-columns:1fr 1.25fr}.card .buy.one{grid-template-columns:1fr}.card .buy button{padding-inline:10px}
 .door{max-width:460px;margin:6vh auto 0}
+
+/* One grid for everything: the same edges, gaps, corners and button widths on every screen */
+:root{--gap:18px;--in:20px}
+input[type=checkbox],input[type=range]{margin:0}label.tick{align-items:center}label.tick:has(a){align-items:flex-start}
+.cards,.list,.stats,.tiers,.stack,.feed{gap:var(--gap)}.box,.card .in,.item{padding:var(--in)}.card .buy{padding:0 var(--in) var(--in)}
+.box,.card,.item,.post,.tier,.hero,dialog,.sug{border-radius:24px}
+.item{align-items:start}.item img{align-self:start}.item>div:not(.row){align-content:start}
+.item .link{padding-inline:0}.todo{min-height:52px;padding:0}.post header div{overflow:hidden}.post header small,.post header .plain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nums button,.ph button.link,.ph .plain,.post header button:not(:first-of-type),[aria-label=More]{box-shadow:none}
+dialog{padding:24px}.foot{position:sticky;bottom:-24px;margin:0 -24px -24px;padding:14px 24px 24px;background:linear-gradient(#23232800,#232328 14px)}.foot button{width:100%}
+dialog .row{display:flex;flex-wrap:wrap}dialog .row>*{flex:1 1 auto}dialog .row .link{text-align:center}dialog div:has(>button:only-child),dialog div:has(>.btn:only-child){display:grid}
+@media(max-width:900px){#nav{inset-inline:16px}#bar{gap:12px}main>.pad:last-child,main>section:last-of-type{margin-bottom:0}}
+@media(max-width:640px){
+:root{--gap:16px;--in:18px}
+main>*+.box,main .box+.box,main .hero+.stats,main .stats+.hero,main .stats+.box{margin-top:0}
+.box .row,.item>div .row,.post .body .row{display:flex;flex-wrap:wrap;gap:10px;width:100%}.box .row>:is(button,.btn,label.btn),.item>div .row>:is(button,.btn),.post .body .row>:is(button,.btn){flex:1 1 auto}.cardy td>button,.cardy td>.btn{width:100%}
+.box div:has(>button:only-child):not(.row,.say),.box div:has(>.btn:only-child):not(.row,.say),.item div:has(>.btn:only-child),.post .body div:has(>.btn:only-child){display:grid}
+.box .row .link,.item .row .link{justify-content:center}.post .body>.btn,.item>div>.btn,.item>div>button:not(.link){width:100%}
+.steps button,.steps .btn{width:100%}
+}
+@media(max-width:640px){.box .row>.link,.item>div .row>.link{flex:1 1 auto}.box.line{display:grid}.box.line button{width:100%}}
+#week img{flex:none}#sum,.todo b:last-child:not(:first-child){text-align:right;margin-left:auto}
