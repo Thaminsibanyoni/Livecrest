@@ -10,13 +10,13 @@ window.Stage = (root, o = {}) => {
   function paint(n) {
     const t = (n - t0) / 1000, dt = Math.min(.05, (n - last) / 1000); last = n; const l = Sound.level(), beat = (1 - (t * bpm / 60) % 1) ** 2; lv += (l - lv) * .3; glow *= .95;
     if (cv) {
-      const x = cv.getContext('2d'), W = cv.width, H = cv.height, g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1b0713'); g.addColorStop(1, '#5e1233'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      const N = vals.length, bw = W / N; for (let i = 0; i < N; i++) { const m = Math.abs(i - N / 2 + .5) / (N / 2), wave = .5 + .5 * Math.sin(i * .7 + t * 2.1) * Math.sin(i * .31 - t * 1.3), v = (.1 + wave * .42 + (Sound.on ? lv * .5 + beat * .18 : .06)) * (1 - m * .55); vals[i] += (v - vals[i]) * (still ? 1 : .2); const h = Math.max(bw * .5, vals[i] * H * .8); x.fillStyle = i % 5 === 2 ? '#fff6de' : m > .6 ? '#a8763a' : '#efc67a'; x.beginPath(); x.roundRect(i * bw + bw * .22, (H - h) / 2, bw * .56, h, bw * .28); x.fill(); }
+      const x = cv.getContext('2d'), W = cv.width, H = cv.height, g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#25101b'); g.addColorStop(1, '#5a2038'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      const N = vals.length, bw = W / N; for (let i = 0; i < N; i++) { const m = Math.abs(i - N / 2 + .5) / (N / 2), wave = .5 + .5 * Math.sin(i * .7 + t * 2.1) * Math.sin(i * .31 - t * 1.3), v = (.1 + wave * .42 + (Sound.on ? lv * .5 + beat * .18 : .06)) * (1 - m * .55); vals[i] += (v - vals[i]) * (still ? 1 : .2); const h = Math.max(bw * .5, vals[i] * H * .8); x.fillStyle = i % 5 === 2 ? '#f1f3f8' : m > .6 ? '#a9adb9' : '#e8c683'; x.beginPath(); x.roundRect(i * bw + bw * .22, (H - h) / 2, bw * .56, h, bw * .28); x.fill(); }
     }
     const f = fx.getContext('2d'); f.clearRect(0, 0, fx.width, fx.height); const pulse = (Sound.on ? beat * .1 : 0) + glow * .22; if (pulse > .01) { f.fillStyle = `rgba(239,198,122,${Math.min(.3, pulse)})`; f.fillRect(0, 0, fx.width, fx.height); }
     bits = bits.filter(b => (b.a -= dt * b.k) > 0); for (const b of bits) { b.v += 380 * dt * b.g; b.x += b.u * dt; b.y += b.v * dt; b.u *= .985; b.r += dt * 6; f.save(); f.globalAlpha = Math.min(1, b.a * 1.6); f.translate(b.x, b.y); f.rotate(b.r); f.fillStyle = b.c; b.s < 5 ? (f.beginPath(), f.arc(0, 0, b.s, 0, 7), f.fill()) : f.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); f.restore(); }
   }
-  const C = ['#efc67a', '#fff6de', '#b3284f', '#fff'], loop = n => { if (!run) return; if (!document.hidden) paint(n); raf = requestAnimationFrame(loop); };
+  const C = ['#e8c683', '#f1f3f8', '#8d2b4b', '#c6c9d2'], loop = n => { if (!run) return; if (!document.hidden) paint(n); raf = requestAnimationFrame(loop); };
   const ro = new ResizeObserver(fit); ro.observe(root); fit(); if (!still) raf = requestAnimationFrame(loop);
   return {
     view() { close = !close; fit(); return close; }, stop() { run = false; cancelAnimationFrame(raf); ro.disconnect(); },
