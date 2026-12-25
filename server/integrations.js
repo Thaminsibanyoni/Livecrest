@@ -32,9 +32,10 @@ export const stream = {
   ready: () => !!(cfg.cf.customer && cfg.cf.kid && cfg.cf.pem),
   create: async name => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs`, cfg.cf.token, { meta: { name }, recording: { mode: 'automatic', requireSignedURLs: true, timeoutSeconds: 30 } })).result,
   // Signed, expiring link. The raw stream id never reaches a browser.
-  url(uid) {
-    const d = b64({ alg: 'RS256', kid: cfg.cf.kid }) + '.' + b64({ sub: uid, kid: cfg.cf.kid, exp: Math.floor(Date.now() / 1000) + 3600 });
-    const s = crypto.sign('RSA-SHA256', Buffer.from(d), Buffer.from(cfg.cf.pem, 'base64').toString()).toString('base64url');
-    return `https://customer-${cfg.cf.customer}.cloudflarestream.com/${d}.${s}/iframe?autoplay=true&letterboxColor=transparent`;
+  sign(uid, secs) {
+    const d = b64({ alg: 'RS256', kid: cfg.cf.kid }) + '.' + b64({ sub: uid, kid: cfg.cf.kid, exp: Math.floor(Date.now() / 1000) + secs });
+    return `https://customer-${cfg.cf.customer}.cloudflarestream.com/${d}.${crypto.sign('RSA-SHA256', Buffer.from(d), Buffer.from(cfg.cf.pem, 'base64').toString()).toString('base64url')}`;
   },
+  url: uid => stream.sign(uid, 3600) + '/iframe?autoplay=true&letterboxColor=transparent',
+  feed: uid => stream.sign(uid, 43200) + '/manifest/video.m3u8', // used only by our own server to take out the sound
 };

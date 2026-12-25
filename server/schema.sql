@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS events(
  price_std int NOT NULL CHECK(price_std>=0), price_vip int NOT NULL CHECK(price_vip>=0),
  cap_std int NOT NULL CHECK(cap_std>=0), cap_vip int NOT NULL CHECK(cap_vip>=0),
  status text NOT NULL DEFAULT 'draft' CHECK(status IN('draft','onsale','live','ended')),
- lineup jsonb NOT NULL DEFAULT '[]', series uuid, series_name text, stream_uid text, stream_secret text, CHECK(ends_at>starts_at));
+ lineup jsonb NOT NULL DEFAULT '[]', series uuid, series_name text, stream_uid text, stream_secret text, paid_out_at timestamptz, CHECK(ends_at>starts_at));
 CREATE TABLE IF NOT EXISTS orders(
  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users, event_id uuid NOT NULL REFERENCES events,
  tier text NOT NULL CHECK(tier IN('std','vip')), amount int NOT NULL, status text NOT NULL DEFAULT 'pending'
@@ -44,9 +44,11 @@ CREATE TABLE IF NOT EXISTS reports(post_id uuid NOT NULL REFERENCES posts ON DEL
 CREATE TABLE IF NOT EXISTS tickets(
  id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES orders, user_id uuid NOT NULL REFERENCES users,
  event_id uuid NOT NULL REFERENCES events, tier text NOT NULL, revoked boolean NOT NULL DEFAULT false,
- seat_session text, seat_until timestamptz, UNIQUE(user_id,event_id));
+ seat_session text, seat_until timestamptz, play_key text, UNIQUE(user_id,event_id));
 CREATE TABLE IF NOT EXISTS messages(
  id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES events, user_id uuid NOT NULL REFERENCES users,
  name text NOT NULL, dj boolean NOT NULL, body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS tv_links(code text PRIMARY KEY, secret text UNIQUE NOT NULL, ticket_id uuid REFERENCES tickets ON DELETE CASCADE, play_key text, expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS voices(id uuid PRIMARY KEY, event_id uuid NOT NULL REFERENCES events, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, name text NOT NULL, kind text NOT NULL, sound bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS mutes(event_id uuid REFERENCES events, user_id uuid REFERENCES users, PRIMARY KEY(event_id,user_id));
 CREATE TABLE IF NOT EXISTS audit(id bigserial PRIMARY KEY, user_id uuid, action text NOT NULL, detail jsonb, ip text, at timestamptz NOT NULL DEFAULT now());

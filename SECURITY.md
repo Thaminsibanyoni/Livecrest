@@ -11,6 +11,10 @@
 | Changing prices or overselling | Prices only from the database, seats counted under a row lock |
 | Fake payments | Signed webhooks with a time limit, then the payment is checked with Paystack; amount and currency must match; repeats do nothing |
 | Ticket sharing | One ticket plays on one signed-in device; a moving name mark on screen; signed video links that end after 1 hour |
+| Watching without a VIP ticket | The video link is never sent to standard tickets; they get a separate feed with no picture in it |
+| Shared listening links | Each link belongs to one ticket and one place, dies when a new one is made, and gives each piece of sound out only a few times |
+| TV codes | Six characters, one use, 10 minutes, limited tries; the TV never sees a password |
+| Voice messages | VIP only, real audio files up to 700 KB, heard only by the performer and admins, deleted after a day |
 | Stolen stream keys | AES-256-GCM in the database, shown only to that performer, every view is logged |
 | Harmful uploads | Photos must be real JPEGs up to 600 KB; metadata and trailing data are removed |
 | Spam and abuse | Limits, no links, mute, remove, report |

@@ -2,15 +2,19 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { cfg } from './config.js';
 import { inTx, one, q } from './db.js';
+import { ffmpeg } from './audio.js';
+import { watching } from './live.js';
 import { mail, stream } from './integrations.js';
 import { Bad, audit, need, seal, uuid } from './security.js';
 export const admin = Router(); admin.use(need('admin'));
 const MAX = { mixing: 25, selection: 20, energy: 20, following: 20, sound: 15 };
 admin.get('/', async (_r, res) => {
-  const events = await q(`SELECT e.id,e.title,e.dj_name,e.starts_at,e.status,e.cap_std,e.cap_vip,(e.stream_uid IS NOT NULL) AS has_stream,
+  const events = await q(`SELECT e.id,e.title,e.dj_name,e.starts_at,e.status,e.cap_std,e.cap_vip,e.series_name,(e.paid_out_at IS NOT NULL) AS paid_out,(e.stream_uid IS NOT NULL) AS has_stream,
    count(o.id) FILTER(WHERE o.status='paid' AND s.tier='std')::int AS std, count(o.id) FILTER(WHERE o.status='paid' AND s.tier='vip')::int AS vip,
-   coalesce(sum(s.share) FILTER(WHERE o.status='paid'),0)::int AS gross FROM events e LEFT JOIN seats s ON s.event_id=e.id LEFT JOIN orders o ON o.id=s.order_id GROUP BY e.id ORDER BY e.starts_at DESC LIMIT 60`);
-  res.json({ events, djShare: cfg.djShare,
+   coalesce(sum(s.share) FILTER(WHERE o.status='paid'),0)::int AS gross FROM events e LEFT JOIN seats s ON s.event_id=e.id LEFT JOIN orders o ON o.id=s.order_id GROUP BY e.id ORDER BY e.starts_at LIMIT 300`);
+  res.json({ events: events.map(e => ({ ...e, watching: watching(e.id) })), djShare: cfg.djShare,
+    totals: await one(`SELECT (SELECT count(*)::int FROM users) AS members,(SELECT count(*)::int FROM users WHERE created_at>now()-interval '7 days') AS fresh,(SELECT count(*)::int FROM users WHERE role='dj') AS performers,(SELECT count(*)::int FROM tickets WHERE NOT revoked) AS tickets,(SELECT coalesce(sum(amount),0)::int FROM orders WHERE status='paid') AS sales`),
+    ready: { payments: !!cfg.paystack, email: !!cfg.resend, video: stream.ready(), sound: ffmpeg && stream.ready() },
     applications: await q(`SELECT a.*,u.email FROM applications a JOIN users u ON u.id=a.user_id ORDER BY (a.status='pending') DESC,a.created_at LIMIT 100`),
     djs: await q(`SELECT DISTINCT ON(u.id) u.id,a.stage_name,a.kind FROM users u JOIN applications a ON a.user_id=u.id WHERE u.role='dj' AND a.status='approved'`),
     reported: await q(`SELECT p.id,p.author,p.body,count(*)::int AS n FROM reports r JOIN posts p ON p.id=r.post_id WHERE NOT p.hidden GROUP BY p.id ORDER BY n DESC LIMIT 50`),
@@ -58,3 +62,12 @@ admin.post('/events/stream', async (req, res) => {
 });
 // Refund the money in Paystack first, then record it here.
 admin.post('/refunded', async (req, res) => { const id = z.uuid().parse(req.body?.id); if (!(await q(`UPDATE orders SET status='refunded' WHERE id=$1 AND status='refund_due' RETURNING id`, [id])).length) throw new Bad(409, 'Not waiting for a refund.'); await audit(req, 'refunded', { id }); res.json({ ok: true }); });
+admin.post('/payout', async (req, res) => { const id = z.uuid().parse(req.body?.id); if (!(await q(`UPDATE events SET paid_out_at=now() WHERE id=$1 AND status='ended' AND paid_out_at IS NULL RETURNING id`, [id])).length) throw new Bad(409, 'Only a finished show that is not paid yet can be marked.'); await audit(req, 'payout_marked', { id }); res.json({ ok: true }); });
+admin.get('/people', async (req, res) => {
+  const s = z.string().max(80).default('').parse(req.query.q).replace(/[\\%_]/g, '\\$&');
+  res.json({ people: await q(`SELECT u.id,u.name,u.email,u.role,u.verified,u.banned,u.totp_on,u.created_at,(SELECT count(*)::int FROM tickets WHERE user_id=u.id AND NOT revoked) AS tickets FROM users u WHERE u.name ILIKE $1 OR u.email ILIKE $1 ORDER BY u.created_at DESC LIMIT 50`, ['%' + s + '%']) });
+});
+admin.post('/people', async (req, res) => {
+  const b = z.object({ id: z.uuid(), ban: z.boolean() }).parse(req.body), r = await q(`UPDATE users SET banned=$2 WHERE id=$1 AND role<>'admin' RETURNING id`, [b.id, b.ban]); if (!r.length) throw new Bad(409, 'An admin cannot be blocked here.');
+  if (b.ban) await q('DELETE FROM sessions WHERE user_id=$1', [b.id]); await audit(req, b.ban ? 'person_blocked' : 'person_unblocked', { id: b.id }); res.json({ ok: true });
+});

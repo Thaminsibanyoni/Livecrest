@@ -14,6 +14,7 @@ const taken = async (t, e, tier, not) => (await t(`SELECT count(*)::int n FROM s
 shop.get('/events', async (_q, res) => res.json({ events: (await q(`SELECT ${pub} FROM events e WHERE status IN('onsale','live') AND ends_at>now() ORDER BY starts_at LIMIT 90`)).map(e => ({ ...e, watching: watching(e.id) })) }));
 shop.get('/tickets', need(), async (req, res) => res.json({
   tickets: await q(`SELECT t.id,t.tier,${pub} FROM tickets t JOIN events e ON e.id=t.event_id WHERE t.user_id=$1 AND NOT t.revoked ORDER BY e.starts_at DESC LIMIT 100`, [req.user.id]) }));
+shop.get('/orders', need(), async (req, res) => res.json({ orders: await q(`SELECT o.id,o.tier,o.amount,o.status,o.created_at,e.title,(SELECT count(*)::int FROM seats WHERE order_id=o.id) AS nights FROM orders o JOIN events e ON e.id=o.event_id WHERE o.user_id=$1 AND o.status<>'expired' ORDER BY o.created_at DESC LIMIT 100`, [req.user.id]) }));
 shop.post('/orders', need(), limit('order', 15, 600), async (req, res) => {
   const b = z.object({ event: z.uuid(), tier: z.enum(['std', 'vip']), pass: z.boolean().default(false) }).parse(req.body);
   // Event rows are locked while seats are counted, so two buyers can never get the last seat. Prices come from the database only.

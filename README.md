@@ -27,6 +27,8 @@ If a payment lands after the last seat is gone, it shows under Refunds due. Refu
 
 ## Limits to know
 
+- Standard tickets hear a sound-only feed that the server takes from the video stream with `ffmpeg`, copied without a second compression. `ffmpeg` must be on the server: the Admin portal shows if it is. The sound can only be as good as what the video service passes on, so run Test my sound and listen on good speakers before selling tickets.
+- Sound goes out through this server: about 60 to 115 MB per listener per hour. Check the hosting plan's data allowance before a big night.
 - Run one server instance. Live comments and rate limits are kept in its memory. Load-test before a big night.
 - The video provider was written from its documentation and has not been tested with a real account. Check signed playback of a live input first.
 - The pictures in `public/img` are original 3D renders made for this project. Each show gets one from its title and style (see `pic` in `public/app.js`).

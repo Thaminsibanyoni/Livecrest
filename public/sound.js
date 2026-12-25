@@ -28,6 +28,7 @@ window.Sound = (() => {
     get on() { return on; },
     async start(b) { if (!ac) make(); await ac.resume(); bpm = b || 112; if (on) return; on = true; step = 0; next = ac.currentTime + .08; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(.9, ac.currentTime, .1); tick(); timer = setInterval(tick, 90); },
     stop() { if (!on) return; on = false; clearInterval(timer); out.gain.setTargetAtTime(0, ac.currentTime, .08); },
+    volume(v) { if (ac) out.gain.setTargetAtTime(on ? .9 * v : 0, ac.currentTime, .05); },
     level() { if (!on) return 0; an.getByteFrequencyData(data); let s = 0; for (let i = 1; i < 6; i++) s += data[i]; return Math.min(1, s / 1150); },
   };
 })();

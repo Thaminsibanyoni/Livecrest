@@ -24,3 +24,13 @@ window.Stage = (root, o = {}) => {
     fire() { if (still) return; for (let k = 0; k < 7; k++) setTimeout(() => { if (!run) return; glow = 1; const x = fx.width * (.12 + Math.random() * .76), y = fx.height * (.1 + Math.random() * .3); for (let i = 0; i < 90; i++) { const a = Math.random() * 7, s = Math.sqrt(Math.random()) * 520; bits.push({ x, y, u: Math.cos(a) * s, v: Math.sin(a) * s, g: .5, r: 0, s: 2 + Math.random() * 2.8, a: 1, k: .55, c: C[(k + i % 2) % 4] }); } }, k * 520); },
   };
 };
+// The listening room and TV: a gold and silver wave that moves with the show.
+window.Waves = (cv, o = {}) => {
+  let run = true, raf, on = o.on || (() => Sound.on), k = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches, bpm = o.bpm || 112, t0 = performance.now(), G = ['#ccb07c', '#d3d5dc', '#f1f3f8', '#8f929d'];
+  function draw(n) {
+    const d = Math.min(devicePixelRatio || 1, 2), W = cv.width = cv.clientWidth * d, H = cv.height = cv.clientHeight * d, x = cv.getContext('2d'), t = (n - t0) / 1000, N = Math.max(28, Math.min(96, W / d / 11 | 0)), bw = W / N, beat = (1 - (t * bpm / 60) % 1) ** 2, l = Sound.level(); k += ((on() ? 1 : .22) - k) * (still ? 1 : .06);
+    for (let i = 0; i < N; i++) { const m = Math.abs(i - N / 2 + .5) / (N / 2), v = (.12 + .34 * (.5 + .5 * Math.sin(i * .55 + t * 2.2) * Math.sin(i * .23 - t * 1.4)) + .2 * beat * (1 - m) + .3 * l) * (1 - m * .6) * k + .015, h = Math.max(bw * .45, v * H); x.fillStyle = i % 6 === 2 ? G[2] : i % 3 ? G[0] : G[m > .55 ? 3 : 1]; x.beginPath(); x.roundRect(i * bw + bw * .24, (H - h) / 2, bw * .52, h, bw * .26); x.fill(); }
+  }
+  const loop = n => { if (!run) return; if (!document.hidden) draw(n); raf = requestAnimationFrame(loop); }, ro = new ResizeObserver(() => draw(performance.now())); ro.observe(cv); if (!still) raf = requestAnimationFrame(loop);
+  return { stop() { run = false; cancelAnimationFrame(raf); ro.disconnect(); }, cheer() { k = Math.min(1.5, k + .25); }, fire() { k = 1.8; }, view() {} };
+};
