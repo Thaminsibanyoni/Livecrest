@@ -4,6 +4,8 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { cfg } from './config.js';
 import { one, q } from './db.js';
+import { sockets } from './notify.js';
+import { ensureStream, setStatus } from './shows.js';
 import { check, issue } from './audio.js';
 import { stream } from './integrations.js';
 import { Bad, allow, audit, limit, need, open, readCookie, sha, token, userOf, uuid } from './security.js';
@@ -49,21 +51,26 @@ live.post('/tv/poll', limit('tvpoll', 6000, 60), async (req, res) => {
   if (on && b.start) { if (out.vip) out.src = stream.url(t.stream_uid); else { const k = await issue(t.id); await q('UPDATE tv_links SET play_key=$2 WHERE code=$1', [l.code, k.hash]); out.audio = k.url; } }
   res.json(out);
 });
-live.get('/studio', need('dj', 'admin'), async (req, res) => res.json({ djShare: cfg.djShare, events: await q(`SELECT id,title,starts_at,status,cap_std,cap_vip,(stream_secret IS NOT NULL) AS has_key,
+live.get('/studio', need('dj', 'admin'), async (req, res) => res.json({ djShare: cfg.djShare, events: await q(`SELECT id,title,starts_at,status,coalesce(dj_share,$2::real) AS share,cap_std,cap_vip,(stream_secret IS NOT NULL) AS has_key,
  (SELECT count(*)::int FROM tickets WHERE event_id=events.id AND NOT revoked) AS sold,(SELECT count(*)::int FROM tickets WHERE event_id=events.id AND NOT revoked AND tier='vip') AS vip,ends_at,genre,series_name,(paid_out_at IS NOT NULL) AS paid_out,
- (SELECT coalesce(sum(s.share),0)::int FROM seats s JOIN orders o ON o.id=s.order_id WHERE s.event_id=events.id AND o.status='paid') AS gross FROM events WHERE dj_id=$1 ORDER BY starts_at LIMIT 200`, [req.user.id]).then(x => x.map(e => ({ ...e, watching: watching(e.id) }))), profile: await one(`SELECT stage_name,kind,genre,town,province,total FROM applications WHERE user_id=$1 AND status='approved' ORDER BY created_at DESC LIMIT 1`, [req.user.id]) || null, posts: await q(`SELECT p.id,p.body,p.created_at,(p.photo IS NOT NULL) AS photo,(SELECT count(*)::int FROM likes WHERE post_id=p.id) AS likes,(SELECT count(*)::int FROM comments WHERE post_id=p.id) AS comments FROM posts p WHERE user_id=$1 AND NOT hidden ORDER BY created_at DESC LIMIT 20`, [req.user.id]) }));
+ (SELECT coalesce(sum(s.share),0)::int FROM seats s JOIN orders o ON o.id=s.order_id WHERE s.event_id=events.id AND o.status='paid') AS gross FROM events WHERE dj_id=$1 ORDER BY starts_at LIMIT 200`, [req.user.id, cfg.djShare]).then(x => x.map(e => ({ ...e, watching: watching(e.id) }))), profile: await one(`SELECT stage_name,kind,genre,town,province,total FROM applications WHERE user_id=$1 AND status='approved' ORDER BY created_at DESC LIMIT 1`, [req.user.id]) || null, posts: await q(`SELECT p.id,p.body,p.created_at,(p.photo IS NOT NULL) AS photo,(SELECT count(*)::int FROM likes WHERE post_id=p.id) AS likes,(SELECT count(*)::int FROM comments WHERE post_id=p.id) AS comments FROM posts p WHERE user_id=$1 AND NOT hidden ORDER BY created_at DESC LIMIT 20`, [req.user.id]) }));
 live.post('/studio/key', need('dj', 'admin'), limit('key', 10, 600), async (req, res) => {
-  const e = await one('SELECT * FROM events WHERE id=$1 AND dj_id=$2', [z.uuid().parse(req.body?.event), req.user.id]);
-  if (!e?.stream_secret) throw new Bad(404, 'No stream has been made for this show yet.');
+  let e = await one(`SELECT * FROM events WHERE id=$1 AND dj_id=$2 AND status IN('onsale','live')`, [z.uuid().parse(req.body?.event), req.user.id]);
+  if (!e) throw new Bad(404, 'That is not one of your open shows.'); if (!e.stream_secret) e = await ensureStream(e);
   await audit(req, 'stream_key_viewed', { event: e.id }); res.json(JSON.parse(open(e.stream_secret)));
 });
 live.post('/studio/live', need('dj', 'admin'), async (req, res) => {
-  const b = z.object({ event: z.uuid(), on: z.boolean() }).parse(req.body);
-  const r = await q(`UPDATE events SET status=$3 WHERE id=$1 AND dj_id=$2 AND status=$4 RETURNING id`, [b.event, req.user.id, b.on ? 'live' : 'ended', b.on ? 'onsale' : 'live']);
-  if (!r.length) throw new Bad(409, 'This show cannot change to that state.'); await audit(req, b.on ? 'go_live' : 'end_show', { event: b.event }); res.json({ ok: true });
+  const b = z.object({ event: z.uuid(), on: z.boolean(), force: z.boolean().optional() }).parse(req.body);
+  if (b.on && !b.force) { const e = await one('SELECT stream_uid FROM events WHERE id=$1 AND dj_id=$2', [b.event, req.user.id]); if (cfg.cf.token && !(e?.stream_uid && await stream.signal(e.stream_uid))) throw new Bad(409, 'We are not getting your stream yet. Press Start Streaming in OBS and wait 20 seconds.'); }
+  await setStatus(b.event, b.on ? 'live' : 'ended', req.user.id); await audit(req, b.on ? 'go_live' : 'end_show', { event: b.event }); res.json({ ok: true });
+});
+const sig = new Map();
+live.get('/studio/signal/:event', need('dj', 'admin'), limit('signal', 60, 60), async (req, res) => {
+  const e = await one('SELECT id,stream_uid FROM events WHERE id=$1 AND dj_id=$2', [z.uuid().parse(req.params.event), req.user.id]); if (!e) throw new Bad(404, 'That is not one of your shows.'); let s = sig.get(e.id);
+  if (!s || s.end < Date.now()) { s = { on: !!(cfg.cf.token && e.stream_uid) && await stream.signal(e.stream_uid).catch(() => false), end: Date.now() + 5000 }; sig.set(e.id, s); if (sig.size > 500) sig.clear(); } res.json({ ready: !!cfg.cf.token, signal: s.on });
 });
 live.post('/studio/sound', need('dj', 'admin'), limit('sound', 60, 600), async (req, res) => {
-  const e = await one(`SELECT id,stream_uid FROM events WHERE id=$1 AND (dj_id=$2 OR $3) AND status<>'ended'`, [z.uuid().parse(req.body?.event), req.user.id, req.user.role === 'admin' && req.user.mfa]); if (!e) throw new Bad(404, 'That is not one of your shows.'); res.json(await check(e));
+  const e = await one(`SELECT id,stream_uid FROM events WHERE id=$1 AND (dj_id=$2 OR $3) AND status<>'ended'`, [z.uuid().parse(req.body?.event), req.user.id, req.user.role === 'admin' && req.user.mfa]); if (!e) throw new Bad(404, 'That is not one of your shows.'); res.json(await check(e.stream_uid ? e : await ensureStream(await one('SELECT * FROM events WHERE id=$1', [e.id]))));
 });
 // Voice messages: VIP to performer. Only the performer and admins can hear them, and they are deleted after a day.
 const KIND = b => b.length < 200 ? null : b.readUInt32BE(0) === 0x1a45dfa3 ? 'audio/webm' : b.subarray(0, 4).toString('latin1') === 'OggS' ? 'audio/ogg' : b.subarray(4, 8).toString('latin1') === 'ftyp' ? 'audio/mp4' : null;
@@ -92,6 +99,10 @@ export function attachChat(server, trust) {
     sock.on('error', () => {});
     try {
       const u = new URL(req.url, 'http://x'), ip = trust ? String(req.headers['x-forwarded-for'] || '').split(',').at(-trust)?.trim() : req.socket.remoteAddress;
+      if (u.pathname === '/notify' && req.headers.origin === cfg.origin) {
+        if (!allow('ws' + ip, 600, 60)) return shut(sock, 429); const m = await userOf(req); if (!m || (sockets.get(m.id)?.size || 0) >= 6) return shut(sock, m ? 429 : 401);
+        return wss.handleUpgrade(req, sock, head, ws => { if (!sockets.has(m.id)) sockets.set(m.id, new Set()); sockets.get(m.id).add(ws); ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {}); ws.on('message', () => ws.close()); ws.on('close', () => { sockets.get(m.id)?.delete(ws); if (!sockets.get(m.id)?.size) sockets.delete(m.id); }); });
+      }
       if (u.pathname !== '/chat' || req.headers.origin !== cfg.origin) return shut(sock, 403);
       if (!allow('ws' + ip, 600, 60) || !allow('wsu' + sha(readCookie(req) || ''), 20, 60)) return shut(sock, 429);
       const user = await userOf(req); if (!user) return shut(sock, 401);
@@ -118,7 +129,7 @@ export function attachChat(server, trust) {
           const body = cleanText(m.body); if (!body) return;
           if (!now.staff && /https?:|www\.|\b[\w-]+\.(com|co|za|net|org|ly|me|io|link|xyz)\b/i.test(body)) return say('Links are not allowed in VIP.');
           if (await one('SELECT 1 FROM mutes WHERE event_id=$1 AND user_id=$2', [id, u.id])) return say('You are muted for this show.');
-          const x = { id: uuid(), name: u.name, dj: now.e.dj_id === u.id, body };
+          const x = { id: uuid(), name: u.name, dj: now.e.dj_id === u.id, h: u.handle, body };
           await q('INSERT INTO messages(id,event_id,user_id,name,dj,body) VALUES($1,$2,$3,$4,$5,$6)', [x.id, id, u.id, x.name, x.dj, body]); cast(id, { t: 'msg', ...x });
         } else {
           if (!now.staff) return say('Only the DJ can do that.');
@@ -128,7 +139,7 @@ export function attachChat(server, trust) {
         }
       } catch (e) { if (!(e instanceof SyntaxError)) console.error('chat', e.message); say('That message could not be sent.'); }
     });
-    q('SELECT id,name,dj,body FROM messages WHERE event_id=$1 ORDER BY created_at DESC LIMIT 60', [id]).then(h => { ws.readyState === 1 && ws.send(JSON.stringify({ t: 'hello', staff: p.staff, vip: p.vip, history: h.reverse() })); count(id); }).catch(() => ws.close());
+    q('SELECT m.id,m.name,m.dj,m.body,u.handle AS h FROM messages m JOIN users u ON u.id=m.user_id WHERE event_id=$1 ORDER BY m.created_at DESC LIMIT 60', [id]).then(h => { ws.readyState === 1 && ws.send(JSON.stringify({ t: 'hello', staff: p.staff, vip: p.vip, history: h.reverse() })); count(id); }).catch(() => ws.close());
   }
-  const beat = setInterval(() => { for (const s of rooms.values()) for (const c of s) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); if (c.turn = ((c.turn || 0) + 1) % 4) continue; c.recheck().catch(() => {}); } }, 30000); beat.unref();
+  const beat = setInterval(() => { for (const s of sockets.values()) for (const c of s) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); } for (const s of rooms.values()) for (const c of s) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); if (c.turn = ((c.turn || 0) + 1) % 4) continue; c.recheck().catch(() => {}); } }, 30000); beat.unref();
 }

@@ -19,6 +19,15 @@ Open http://localhost:3000. Without settings it uses a temporary built-in databa
 6. Register on the site, confirm your email, then in the Render shell run `npm run admin -- you@example.com`. Sign in and turn on two-step sign-in under Account.
 7. Do a full rehearsal: real card payment, stream from OBS, watch on a phone on mobile data.
 
+## What talks to what
+
+- **Tickets:** price check, promo code, Paystack, ticket, notification, email. Upgrades pay only the difference. A ticket can be given once, before the show.
+- **Cancelling a show** stops its tickets, tells everyone and lists each refund under Money. Refund sends it through Paystack; the customer is told when Paystack confirms. In Paystack, switch on the `refund.processed` and `refund.failed` events.
+- **Going live:** the performer's stream is made when they first open their key. Go live works only when the stream is really arriving, then ticket holders and followers are told.
+- **Notifications:** saved for the bell, sent at once to open pages, and to phones that allowed it (needs the VAPID keys). An hour before each show, ticket holders are reminded.
+- **Clips** go straight from the phone to Cloudflare Stream and appear when ready.
+- **Admin, Settings** changes the performer share for new shows, the pass discount, the site message and whether demos are open.
+
 ## Run a show
 
 Control room: approve a demo, book the show (once or weekly), put it on sale, set up the stream. The performer opens Studio, copies the stream key into OBS and presses Go live.

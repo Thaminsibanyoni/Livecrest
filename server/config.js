@@ -11,7 +11,9 @@ export const cfg = {
   paystack: e.PAYSTACK_SECRET_KEY, paystackHook: e.PAYSTACK_WEBHOOK_SECRET,
   resend: e.RESEND_API_KEY, mailFrom: e.MAIL_FROM,
   cf: { account: e.CF_ACCOUNT_ID, token: e.CF_API_TOKEN, customer: e.CF_CUSTOMER_CODE, kid: e.CF_SIGNING_KEY_ID, pem: e.CF_SIGNING_KEY_PEM },
-  djShare: 0.7,
+  vapid: { pub: e.VAPID_PUBLIC_KEY, key: e.VAPID_PRIVATE_KEY },
+  // These four can be changed in the Admin portal.
+  djShare: 0.7, passOff: 0.2, notice: '', demos: true,
 };
 if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
 if (prod) {

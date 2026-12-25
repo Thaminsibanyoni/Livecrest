@@ -39,9 +39,9 @@ export class Bad extends Error { constructor(status, msg) { super(msg); this.sta
 export const COOKIE = prod ? '__Host-sid' : 'sid';
 export const readCookie = req => (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
 const opts = { httpOnly: true, secure: prod, sameSite: 'lax', path: '/' };
-export async function startSession(res, user, mfa) {
+export async function startSession(res, user, mfa, req) {
   const t = token(), days = user.role === 'admin' ? 0.5 : 14;
-  await q(`INSERT INTO sessions(hash,user_id,mfa,expires_at) VALUES($1,$2,$3,now()+$4::int*interval '1 minute')`, [sha(t), user.id, mfa, days * 1440]);
+  await q(`INSERT INTO sessions(hash,user_id,mfa,expires_at,agent,ip) VALUES($1,$2,$3,now()+$4::int*interval '1 minute',$5,$6)`, [sha(t), user.id, mfa, days * 1440, String(req?.headers['user-agent'] || '').slice(0, 250), req?.ip || '']);
   res.cookie(COOKIE, t, { ...opts, maxAge: days * 864e5 });
 }
 export const clearCookie = res => res.clearCookie(COOKIE, opts);

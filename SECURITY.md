@@ -15,6 +15,10 @@
 | Shared listening links | Each link belongs to one ticket and one place, dies when a new one is made, and gives each piece of sound out only a few times |
 | TV codes | Six characters, one use, 10 minutes, limited tries; the TV never sees a password |
 | Voice messages | VIP only, real audio files up to 700 KB, heard only by the performer and admins, deleted after a day |
+| Unwanted people | Block works both ways across profiles, posts and comments; the blocked person is not told |
+| Double refunds | A refund is claimed before it is sent, and never sent again by itself if Paystack's answer is lost |
+| Notification abuse | Phones can only be registered at the browser makers' own push servers |
+| Privacy | Email, tickets and money are never shown on a profile; members can download their data or delete the account |
 | Stolen stream keys | AES-256-GCM in the database, shown only to that performer, every view is logged |
 | Harmful uploads | Photos must be real JPEGs up to 600 KB; metadata and trailing data are removed |
 | Spam and abuse | Limits, no links, mute, remove, report |

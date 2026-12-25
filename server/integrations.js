@@ -14,6 +14,7 @@ export async function mail(to, subject, text) {
 export const pay = {
   start: async (order, email) => (await call('https://api.paystack.co/transaction/initialize', cfg.paystack, { email, amount: order.amount, currency: 'ZAR', reference: order.id, callback_url: cfg.origin + '/#tickets' })).data.authorization_url,
   verify: async ref => (await call('https://api.paystack.co/transaction/verify/' + encodeURIComponent(ref), cfg.paystack)).data,
+  refund: async (order, amount) => (await call('https://api.paystack.co/refund', cfg.paystack, { transaction: order, amount })).data,
   // Supports the current Paystack-Signature header and, when no signing secret is set, the older one.
   signed(raw, h) {
     const mac = (k, d) => crypto.createHmac('sha512', k).update(d).digest('hex');
@@ -31,6 +32,9 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 export const stream = {
   ready: () => !!(cfg.cf.customer && cfg.cf.kid && cfg.cf.pem),
   create: async name => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs`, cfg.cf.token, { meta: { name }, recording: { mode: 'automatic', requireSignedURLs: true, timeoutSeconds: 30 } })).result,
+  video: async uid => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/${encodeURIComponent(uid)}`, cfg.cf.token)).result,
+  signal: async uid => ['connected', 'reconnected'].includes((await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs/${encodeURIComponent(uid)}`, cfg.cf.token)).result?.status),
+  upload: async creator => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/direct_upload`, cfg.cf.token, { maxDurationSeconds: 90, requireSignedURLs: true, creator })).result,
   // Signed, expiring link. The raw stream id never reaches a browser.
   sign(uid, secs) {
     const d = b64({ alg: 'RS256', kid: cfg.cf.kid }) + '.' + b64({ sub: uid, kid: cfg.cf.kid, exp: Math.floor(Date.now() / 1000) + secs });
