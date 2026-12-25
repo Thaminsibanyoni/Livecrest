@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { cfg } from './config.js';
+import { cfg, mailOn } from './config.js';
 import { one, q, inTx } from './db.js';
 import { notify, unread } from './notify.js';
 import { mail } from './integrations.js';
@@ -22,6 +22,7 @@ async function link(user, kind) {
 }
 auth.get('/me', async (req, res) => { const u = me(req.user); if (u) { if (!u.handle) { u.handle = newHandle(u.name); await q('UPDATE users SET handle=$2 WHERE id=$1 AND handle IS NULL', [u.id, u.handle]); } u.unread = await unread(u.id); u.blocks = (await q('SELECT handle FROM blocks JOIN users ON users.id=target_id WHERE user_id=$1', [u.id])).map(r => r.handle); } res.json({ user: u, company: cfg.company, notice: cfg.notice, passOff: cfg.passOff, vipMin: cfg.vipMin, vipHour: cfg.vipHour, demos: cfg.demos }); });
 auth.post('/register', limit('reg', 120, 3600), async (req, res) => {
+  if (!mailOn) throw new Bad(503, 'Sign-up opens soon. Please come back in a little while.');
   const b = z.object({ name: z.string().trim().min(2).max(40).regex(/^[\p{L}\p{M}\p{N} .'’-]+$/u, 'Use letters and numbers in your name.'), email, pass, consent: z.literal(true) }).parse(req.body); strong(b.pass);
   const pw = await hashPass(b.pass), id = uuid();
   const [made] = await q('INSERT INTO users(id,email,name,pass,handle) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING *', [id, b.email, b.name, pw, newHandle(b.name)]);
@@ -59,6 +60,7 @@ auth.post('/login', limit('login', 200, 900), async (req, res) => {
 auth.post('/logout', need(), async (req, res) => { await q('DELETE FROM sessions WHERE hash=$1', [req.user.session]); clearCookie(res); res.json({ ok: true }); });
 auth.post('/logout-all', need(), async (req, res) => { await q('DELETE FROM sessions WHERE user_id=$1', [req.user.id]); clearCookie(res); res.json({ ok: true }); });
 auth.post('/forgot', limit('forgot', 60, 3600), async (req, res) => {
+  if (!mailOn) throw new Bad(503, 'Password reset opens soon.');
   const e = email.parse(req.body?.email), u = await one('SELECT * FROM users WHERE email=$1', [e]);
   if (u && allow('forgot' + e, 3, 3600)) link(u, 'reset').catch(x => console.error('mail', x.message));
   res.json({ ok: true, msg: 'If that email has an account, a reset link is on its way.' });

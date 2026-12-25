@@ -20,8 +20,10 @@ export const cfg = {
 };
 if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
 if (prod) {
-  const miss = ['DATABASE_URL', 'APP_ORIGIN', 'RESEND_API_KEY', 'MAIL_FROM'].filter(k => !e[k]);
+  const miss = ['DATABASE_URL', 'APP_ORIGIN'].filter(k => !e[k]);
   if (miss.length) throw Error('Missing settings: ' + miss.join(', '));
   if (!cfg.origin.startsWith('https://')) throw Error('APP_ORIGIN must use https in production');
 }
+// Without email nobody can confirm an account, so sign-up stays closed until both settings are there.
+export const mailOn = !prod || !!(cfg.resend && cfg.mailFrom);
 export const vipFloor = hours => Math.max(cfg.vipMin, cfg.vipHour * hours);
