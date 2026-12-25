@@ -1,0 +1,34 @@
+# Livecrest
+
+Ticketed live shows for DJs, artists and bands: a concert stage, standard and VIP tickets, live comments and hearts, a social feed, weekly shows with 4-night passes, a performer studio and a control room.
+
+## Try it on a computer
+
+    npm install
+    npm start
+
+Open http://localhost:3000. Without settings it uses a temporary built-in database, prints emails in the terminal and confirms tickets without payment. Data disappears when it stops. `npm test` runs the security and money tests.
+
+## Go live
+
+1. Put this folder in a private GitHub repository. In Render choose New, Blueprint, and select it.
+2. Fill in the settings listed in `.env.example`.
+3. Paystack: finish business verification, create a webhook signing secret, and set the webhook address to `https://your-domain/hooks/paystack`.
+4. Resend: verify your domain so ticket emails arrive.
+5. Cloudflare Stream: create an API token with Stream edit rights, then call `POST /accounts/ACCOUNT/stream/keys` once and save `id` and `pem`.
+6. Register on the site, confirm your email, then in the Render shell run `npm run admin -- you@example.com`. Sign in and turn on two-step sign-in under Account.
+7. Do a full rehearsal: real card payment, stream from OBS, watch on a phone on mobile data.
+
+## Run a show
+
+Control room: approve a demo, book the show (once or weekly), put it on sale, set up the stream. The performer opens Studio, copies the stream key into OBS and presses Go live.
+
+If a payment lands after the last seat is gone, it shows under Refunds due. Refund it in Paystack first, then mark it.
+
+## Limits to know
+
+- Run one server instance. Live comments and rate limits are kept in its memory. Load-test before a big night.
+- The video provider was written from its documentation and has not been tested with a real account. Check signed playback of a live input first.
+- The pictures in `public/img` are original 3D renders made for this project. Each show gets one from its title and style (see `pic` in `public/app.js`).
+- Change the name: `APP_NAME` for emails, and the word Livecrest in `public/index.html` and `public/app.js`.
+- `preview/demo.js` is only for the preview page. The server never serves it.

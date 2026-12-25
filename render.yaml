@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: livecrest
+    runtime: node
+    region: frankfurt
+    plan: starter
+    numInstances: 1 # live chat and hearts are kept in one server's memory
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "1" }
+      - key: DATABASE_URL
+        fromDatabase: { name: livecrest-db, property: connectionString }
+      - { key: APP_ORIGIN, sync: false }
+      - { key: ENCRYPTION_KEY, sync: false }
+      - { key: PAYSTACK_SECRET_KEY, sync: false }
+      - { key: PAYSTACK_WEBHOOK_SECRET, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: CF_ACCOUNT_ID, sync: false }
+      - { key: CF_API_TOKEN, sync: false }
+      - { key: CF_CUSTOMER_CODE, sync: false }
+      - { key: CF_SIGNING_KEY_ID, sync: false }
+      - { key: CF_SIGNING_KEY_PEM, sync: false }
+databases:
+  - name: livecrest-db
+    region: frankfurt
+    plan: basic-256mb
+    ipAllowList: []

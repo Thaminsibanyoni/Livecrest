@@ -1,0 +1,20 @@
+# How Livecrest is protected
+
+| Attack | Protection |
+|---|---|
+| Stolen or guessed passwords | scrypt hashing, limits per account and address, two-step codes that work once, required for the control room |
+| Stolen sessions | HttpOnly, Secure cookies; only a hash is stored; sign out everywhere; admin sessions end after 12 hours |
+| Finding out who has an account | Same answer for known and unknown emails |
+| Requests forged from other sites | Exact Origin check plus a custom header, SameSite cookies; Origin check on live chat |
+| Script injection | Strict Content-Security-Policy without inline scripts, all text escaped |
+| SQL injection | Every value is a query parameter |
+| Changing prices or overselling | Prices only from the database, seats counted under a row lock |
+| Fake payments | Signed webhooks with a time limit, then the payment is checked with Paystack; amount and currency must match; repeats do nothing |
+| Ticket sharing | One ticket plays on one signed-in device; a moving name mark on screen; signed video links that end after 1 hour |
+| Stolen stream keys | AES-256-GCM in the database, shown only to that performer, every view is logged |
+| Harmful uploads | Photos must be real JPEGs up to 600 KB; metadata and trailing data are removed |
+| Spam and abuse | Limits, no links, mute, remove, report |
+
+Not covered: screen recording cannot be stopped, a signed video link can be passed on until it ends, and large traffic floods need a service such as Cloudflare in front. No system is unhackable. Before taking serious money, have an independent security tester check the live site.
+
+Keep dependencies current (`npm audit`), restrict who has the Render, Paystack and Cloudflare logins, and turn on two-step sign-in for all three.

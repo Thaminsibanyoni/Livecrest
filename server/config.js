@@ -1,0 +1,21 @@
+// All settings come from the environment. In production the server refuses to start with a weak setup.
+const e = process.env;
+export const prod = e.NODE_ENV === 'production';
+export const cfg = {
+  name: (e.APP_NAME || 'Livecrest').replace(/[^\w ]/g, ''),
+  port: Number(e.PORT || 3000),
+  origin: (e.APP_ORIGIN || 'http://localhost:3000').replace(/\/$/, ''),
+  db: e.DATABASE_URL, dbCa: e.DATABASE_CA,
+  key: Buffer.from(e.ENCRYPTION_KEY || (prod ? '' : '00'.repeat(32)), 'hex'),
+  proxies: Number(e.TRUST_PROXY || 0),
+  paystack: e.PAYSTACK_SECRET_KEY, paystackHook: e.PAYSTACK_WEBHOOK_SECRET,
+  resend: e.RESEND_API_KEY, mailFrom: e.MAIL_FROM,
+  cf: { account: e.CF_ACCOUNT_ID, token: e.CF_API_TOKEN, customer: e.CF_CUSTOMER_CODE, kid: e.CF_SIGNING_KEY_ID, pem: e.CF_SIGNING_KEY_PEM },
+  djShare: 0.7,
+};
+if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
+if (prod) {
+  const miss = ['DATABASE_URL', 'APP_ORIGIN', 'RESEND_API_KEY', 'MAIL_FROM'].filter(k => !e[k]);
+  if (miss.length) throw Error('Missing settings: ' + miss.join(', '));
+  if (!cfg.origin.startsWith('https://')) throw Error('APP_ORIGIN must use https in production');
+}
