@@ -15,7 +15,9 @@ export const cfg = {
   company: { name: e.COMPANY_NAME, reg: e.COMPANY_REG, address: e.COMPANY_ADDRESS, phone: e.COMPANY_PHONE, email: e.SUPPORT_EMAIL, officer: e.INFORMATION_OFFICER },
   vapid: { pub: e.VAPID_PUBLIC_KEY, key: e.VAPID_PRIVATE_KEY },
   // These can be changed in the Admin portal.
-  djShare: 0.7, passOff: 0.2, vipMin: 80000, vipHour: 20000, // cents: VIP is R200 an hour and never under R800
+  djShare: 0.7, passOff: 0.2, 
+  // Lowest prices, in cents. Listen: R25 an hour, never under R100. VIP: R200 an hour, never under R800.
+  stdMin: 10000, stdHour: 2500, vipMin: 80000, vipHour: 20000,
   notice: '', demos: true,
 };
 if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
@@ -26,4 +28,4 @@ if (prod) {
 }
 // Without email nobody can confirm an account, so sign-up stays closed until both settings are there.
 export const mailOn = !prod || !!(cfg.resend && cfg.mailFrom);
-export const vipFloor = hours => Math.max(cfg.vipMin, cfg.vipHour * hours);
+export const floor = (tier, hours) => Math.max(cfg[tier + 'Min'], cfg[tier + 'Hour'] * hours);

@@ -30,7 +30,7 @@ The theme is `src/app.css`, built with Tailwind CSS. Edit it and run `npm run cs
 - **Going live:** the performer's stream is made when they first open their key. Go live works only when the stream is really arriving, then ticket holders and followers are told.
 - **Notifications:** saved for the bell, sent at once to open pages, and to phones that allowed it (needs the VAPID keys). An hour before each show, ticket holders are reminded.
 - **Clips** go straight from the phone to Cloudflare Stream and appear when ready.
-- **Admin, Settings** changes the performer share for new shows, the 4-week discount, the lowest VIP price and VIP price per hour, the site message and whether demos are open.
+- **Admin, Settings** changes the performer share for new shows, the 4-week discount, the lowest Listen and VIP prices and prices per hour, the site message and whether demos are open.
 
 ## Before the first sale
 
