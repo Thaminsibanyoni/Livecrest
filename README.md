@@ -20,7 +20,7 @@ The theme is `src/app.css`, built with Tailwind CSS. Edit it and run `npm run cs
 3. Paystack: finish business verification, create a webhook signing secret, and set the webhook address to `https://your-domain/hooks/paystack`.
 4. Resend: verify your domain so ticket emails arrive.
 5. Cloudflare Stream: create an API token with Stream edit rights, then call `POST /accounts/ACCOUNT/stream/keys` once and save `id` and `pem`.
-6. Set `ADMIN_EMAIL` to your own address before you register. Register and confirm it: a second email lets you choose your password, and that makes the account the first admin. Sign in and turn on two-step sign-in under Settings. (`npm run admin -- you@example.com` in the Railway shell does the same.)
+6. Set `ADMIN_EMAIL` to your own address before you register. Register and confirm it: a second email lets you choose your password, and that makes the account the first admin. Sign in at `/admin` (the site never links to it) and turn on two-step sign-in under Settings. (`npm run admin -- you@example.com` in the Railway shell does the same.)
 7. Do a full rehearsal: real card payment, stream from OBS, watch on a phone on mobile data.
 
 ## What talks to what
