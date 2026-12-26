@@ -205,3 +205,32 @@ test('demo upload: pieces are joined and checked, fakes are refused, and only th
   const p = await one('SELECT id FROM applications WHERE user_id=$1', [u.id]), play = c => fetch(O + '/api/admin/demo/' + p.id, { headers: { Cookie: c }, redirect: 'manual' }); assert.equal((await play(u.c)).status, 403); const r = await play(a.c); assert.equal(r.status, 302); assert.equal((await fetch(r.headers.get('location'))).headers.get('content-type'), 'video/mp4');
   await q('DELETE FROM applications WHERE id=$1', [p.id]); await F.sweep(); assert.equal((await one('SELECT count(*)::int n FROM uploads WHERE id=$1', [id])).n, 0); assert.ok(!store.has('/b/demos/' + id)); s3.closeAllConnections(); s3.close();
 });
+const staff = async (n, role) => { const u = await user(n, role); await q('UPDATE sessions SET mfa=true WHERE user_id=$1', [u.id]); return u; };
+test('team roles: each role sees only its own sections; team and audit are for the Super Admin only', async () => {
+  const sa = await user('sa1', 'admin'), ops = await staff('opsr', 'ops'), fin = await staff('finr', 'finance'), rev = await staff('revr', 'reviewer'), sup = await staff('supr', 'support');
+  const o = await call('/admin', null, ops.c), f = await call('/admin', null, fin.c), r = await call('/admin', null, rev.c);
+  assert.equal(o.s, 200); assert.equal(o.j.totals.sales, null); assert.equal(o.j.refunds.length, 0); assert.equal(o.j.applications.length, 0); assert.equal(o.j.settings, null); assert.equal(o.j.promos.length, 0);
+  assert.notEqual(f.j.totals.sales, null); assert.equal(r.j.refunds.length, 0); assert.ok(Array.isArray(r.j.applications));
+  assert.equal((await call('/admin/team', null, ops.c)).s, 403); assert.equal((await call('/admin/audit', null, fin.c)).s, 403); assert.equal((await call('/admin/team', null, sa.c)).s, 200);
+  assert.equal((await call('/admin/live', null, ops.c)).s, 200); assert.equal((await call('/admin/live', null, rev.c)).s, 403);
+  assert.equal((await call('/admin/orders?q=', null, ops.c)).s, 403); assert.equal((await call('/admin/orders?q=', null, fin.c)).s, 200);
+  assert.equal((await call('/admin/promo', { code: 'STAFF1', off: 10, uses: 1, days: 1 }, ops.c)).s, 403);
+  assert.equal((await call('/admin/people?q=', null, sup.c)).s, 200); assert.equal((await call('/admin/people', { id: sa.id, ban: true }, sup.c)).s, 403, 'support cannot block');
+  const me = (await call('/auth/me', null, ops.c)).j.user; assert.ok(me.perms.includes('shows') && !me.perms.includes('money'));
+  // invite: a single-use reset link, never Super Admin
+  assert.equal((await call('/admin/team/invite', { email: 'new.ops@t.co.za', name: 'New Ops', role: 'admin' }, sa.c)).s, 400, 'nobody is invited as Super Admin');
+  assert.equal((await call('/admin/team/invite', { email: 'new.ops@t.co.za', name: 'New Ops', role: 'ops' }, sa.c)).s, 200);
+  const made = await one("SELECT role,verified FROM users WHERE email='new.ops@t.co.za'"); assert.equal(made.role, 'ops'); assert.equal(made.verified, false);
+  assert.equal((await call('/admin/team/invite', { email: 'new.ops@t.co.za', name: 'Again', role: 'ops' }, sa.c)).s, 409);
+  // roles: change, remove, and the old session stops working at once
+  assert.equal((await call('/admin/team/role', { id: sa.id, role: 'fan' }, sa.c)).s, 409, 'you cannot change your own role');
+  assert.equal((await call('/admin/team/role', { id: ops.id, role: 'fan' }, ops.c)).s, 403);
+  assert.equal((await call('/admin/team/role', { id: ops.id, role: 'support' }, sa.c)).s, 200);
+  assert.equal((await call('/admin', null, ops.c)).s, 401, 'a role change signs the person out everywhere');
+  assert.equal((await one('SELECT role FROM users WHERE id=$1', [ops.id])).role, 'support');
+  assert.equal((await call('/admin/team/role', { id: ops.id, role: 'ops' }, sa.c)).s, 200); // an admin cannot be moved, and a performer is refused
+  const dj = await user('djteam', 'dj'); assert.equal((await call('/admin/team/role', { id: dj.id, role: 'ops' }, sa.c)).s, 409);
+  // audit trail shows the invite and the role change
+  const log = (await call('/admin/audit?action=team_invited', null, sa.c)).j.rows; assert.ok(log.some(x => x.action === 'team_invited'));
+  assert.ok((await call('/admin/audit', null, sa.c)).j.rows.some(x => x.action === 'team_role'));
+});

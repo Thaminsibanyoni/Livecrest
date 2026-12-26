@@ -40,7 +40,7 @@ export const COOKIE = prod ? '__Host-sid' : 'sid';
 export const readCookie = req => (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
 const opts = { httpOnly: true, secure: prod, sameSite: 'lax', path: '/' };
 export async function startSession(res, user, mfa, req) {
-  const t = token(), days = user.role === 'admin' ? 0.5 : 14;
+  const t = token(), days = ['fan', 'dj'].includes(user.role) ? 14 : 0.5;
   await q(`INSERT INTO sessions(hash,user_id,mfa,expires_at,agent,ip) VALUES($1,$2,$3,now()+$4::int*interval '1 minute',$5,$6)`, [sha(t), user.id, mfa, days * 1440, String(req?.headers['user-agent'] || '').slice(0, 250), req?.ip || '']);
   res.cookie(COOKIE, t, { ...opts, maxAge: days * 864e5 });
 }
@@ -52,7 +52,7 @@ export async function userOf(req) {
 export const need = (...roles) => (req, _res, next) => {
   if (!req.user) throw new Bad(401, 'Sign in first.');
   if (roles.length && !roles.includes(req.user.role)) throw new Bad(403, 'You do not have access to this.');
-  if (req.user.role === 'admin' && roles.includes('admin') && !req.user.mfa) throw new Bad(403, 'Turn on two-step sign-in, then sign in again to use the control room.');
+  if (!['fan', 'dj'].includes(req.user.role) && !req.user.mfa) throw new Bad(403, 'Turn on two-step sign-in, then sign in again to use the control room.');
   next();
 };
 

@@ -74,3 +74,7 @@ CREATE TABLE IF NOT EXISTS songs(id uuid PRIMARY KEY, n bigserial, event_id uuid
 CREATE INDEX IF NOT EXISTS songs_event ON songs(event_id,n);
 CREATE TABLE IF NOT EXISTS uploads(id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, key text NOT NULL, upload text NOT NULL, size bigint NOT NULL, kind text, state text NOT NULL DEFAULT 'open' CHECK(state IN('open','ready','used')), created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE applications ADD COLUMN IF NOT EXISTS demo_file uuid;
+-- Team roles for the Admin Portal (see roles.js). Re-running this keeps the list current.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN('fan','dj','admin','ops','reviewer','finance','support','mod','analyst'));
+CREATE INDEX IF NOT EXISTS audit_at ON audit(at DESC);

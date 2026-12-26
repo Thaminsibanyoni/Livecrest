@@ -5,21 +5,22 @@ import { cfg, mailOn } from './config.js';
 import { one, q, inTx } from './db.js';
 import { notify, unread } from './notify.js';
 import { mail } from './integrations.js';
+import { ROLES } from './roles.js';
 import { Bad, allow, audit, checkPass, clearCookie, hashPass, limit, need, newTotp, open, seal, sha, startSession, token, totpStep, uuid } from './security.js';
 export const auth = Router();
 export const strongPass = p => { strong(pass.parse(p)); return p; };
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email()), pass = z.string().min(10, 'Use at least 10 characters.').max(128), code = z.string().regex(/^\d{6}$/);
 const common = /^(password|qwerty|1234567890|0123456789|letmein|iloveyou|livecrest)/i;
 const strong = p => { if (common.test(p) || new Set(p).size < 5) throw new Bad(400, 'That password is too easy to guess.'); };
-export const me = u => u && { id: u.id, name: u.name, email: u.email, role: u.role, verified: u.verified, twoStep: u.totp_on, mfa: u.mfa, handle: u.handle, bio: u.bio, town: u.town, photo: !!u.photo, prefs: u.prefs };
+export const me = u => u && { id: u.id, name: u.name, email: u.email, role: u.role, perms: ROLES[u.role] || [], verified: u.verified, twoStep: u.totp_on, mfa: u.mfa, handle: u.handle, bio: u.bio, town: u.town, photo: !!u.photo, prefs: u.prefs };
 export const newHandle = n => (n.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'fan') + String(100 + Math.floor(Math.random() * 9e5));
-async function link(user, kind) {
+export async function link(user, kind, note = '') {
   const t = token();
   await q('DELETE FROM mail_tokens WHERE user_id=$1 AND kind=$2', [user.id, kind]);
   await q(`INSERT INTO mail_tokens VALUES($1,$2,$3,now()+$4::int*interval '1 minute')`, [sha(t), user.id, kind, kind === 'reset' ? 30 : 1440]);
   // The token sits after #, so it is never sent to servers or written to access logs.
   const url = `${cfg.origin}/#${kind}-${t}`;
-  await mail(user.email, kind === 'reset' ? `Reset your ${cfg.name} password` : `Confirm your ${cfg.name} email`, `Hi ${user.name},\n\nOpen this link to ${kind === 'reset' ? 'choose a new password. It works for 30 minutes' : 'confirm your email. It works for 24 hours'}:\n${url}\n\nIf this wasn't you, ignore this email.`);
+  await mail(user.email, kind === 'reset' ? `Reset your ${cfg.name} password` : `Confirm your ${cfg.name} email`, `Hi ${user.name},\n\n${note ? note + '\n\n' : ''}Open this link to ${kind === 'reset' ? 'choose a new password. It works for 30 minutes' : 'confirm your email. It works for 24 hours'}:\n${url}\n\nIf this wasn't you, ignore this email.`);
 }
 auth.get('/me', async (req, res) => { const u = me(req.user); if (u) { if (!u.handle) { u.handle = newHandle(u.name); await q('UPDATE users SET handle=$2 WHERE id=$1 AND handle IS NULL', [u.id, u.handle]); } u.unread = await unread(u.id); u.blocks = (await q('SELECT handle FROM blocks JOIN users ON users.id=target_id WHERE user_id=$1', [u.id])).map(r => r.handle); } res.json({ user: u, company: cfg.company, notice: cfg.notice, passOff: cfg.passOff, djShare: cfg.djShare, stdMin: cfg.stdMin, stdHour: cfg.stdHour, vipMin: cfg.vipMin, vipHour: cfg.vipHour, demos: cfg.demos, uploads: uploads.ready }); });
 auth.post('/register', limit('reg', 120, 3600), async (req, res) => {
