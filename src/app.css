@@ -124,3 +124,4 @@ nav [aria-current]{background:#ccb07c1c;color:var(--gold)!important}.av{backgrou
 @media(max-width:760px){.how{grid-template-columns:1fr}.how .box{grid-template-columns:92px 1fr;align-items:start}.how img{aspect-ratio:1}.hero .copy>.row>*{flex:1 1 auto}}
 .hero>img,.card .pic img,.item img,.how img,#week img{filter:saturate(.62) sepia(.14)}.join>img{object-position:50% 42%!important}@media(max-width:900px){.join{min-height:620px}.join>img{object-position:50% 0!important;height:86%}}
 .fl{flex:none}footer span{max-width:60ch}
+.how img[src*=home]{object-position:50% 88%}@media(min-width:901px){.join{min-height:560px;background:linear-gradient(90deg,#1b1b1f,#4a4a4d)}.join>img{left:auto;width:46%;object-position:50% 18%!important;mask-image:linear-gradient(90deg,transparent,#000 34%)}.join::after{background:none}.join .copy{align-self:center;max-width:52%}}
