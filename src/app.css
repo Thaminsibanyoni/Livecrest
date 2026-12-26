@@ -125,3 +125,5 @@ nav [aria-current]{background:#ccb07c1c;color:var(--gold)!important}.av{backgrou
 .hero>img,.card .pic img,.item img,.how img,#week img{filter:saturate(.62) sepia(.14)}.join>img{object-position:50% 42%!important}@media(max-width:900px){.join{min-height:620px}.join>img{object-position:50% 0!important;height:86%}}
 .fl{flex:none}footer span{max-width:60ch}
 .how img[src*=home]{object-position:50% 88%}@media(min-width:901px){.join{min-height:560px;background:linear-gradient(90deg,#1b1b1f,#4a4a4d)}.join>img{left:auto;width:46%;object-position:50% 18%!important;mask-image:linear-gradient(90deg,transparent,#000 34%)}.join::after{background:none}.join .copy{align-self:center;max-width:52%}}
+.open>img{object-position:70% 40%!important}@media(max-width:900px){#nav{background:#1c1c20}.hero.open{min-height:min(660px,calc(100svh - var(--off,0px) - 100px))}.hero.open>img{height:68%;object-position:84% 50%!important}.hero.open::after{background:linear-gradient(0deg,#161619 36%,#161619b3 50%,#16161900 70%)}}
+.phone{border:1px solid var(--line);border-radius:16px;padding:4px 16px}.phone ol{margin:0 0 14px;padding-left:20px;display:grid;gap:8px;color:var(--soft)}
