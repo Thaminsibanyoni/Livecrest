@@ -74,7 +74,7 @@ const PAGES = {
     ${me ? '' : about()}
     <div id="shows">${top ? `<div class="chips" role="group" aria-label="Styles">${styles.map(x => `<button data-do="style" data-v="${esc(x)}" aria-pressed="${x === style}">${esc(x)}</button>`).join('')}</div><div id="res"></div>` : `<section class="sec"><h2>Shows</h2><div class="box"><h3>New shows appear here</h3><p class="soft">Each one has the date, the performer and the price, so you can book your ticket.</p></div></section>`}</div>
     ${await suggestRow()}${ways2()}
-    <section class="hero join"><img src="img/p-dj.jpg" alt="A DJ at the decks">${gems}<div class="copy"><h2>Are you a DJ, singer or band?</h2><p>Women and men from any province can send a demo. Score 70 or more out of 100 and the stage is yours, from home or a studio.</p><div><a class="btn" href="#perform">Send a demo</a></div></div></section>
+    <section class="hero join"><img src="img/p-deck.jpg" alt="A DJ at the decks"><div class="copy"><h2>Are you a DJ, singer or band?</h2><p>Women and men from any province can send a demo. Score 70 or more out of 100 and the stage is yours, from home or a studio.</p><div><a class="btn" href="#perform">Send a demo</a></div></div></section>
     ${me ? '' : asks()}${foot()}`;
     if (!styles.includes(style)) style = 'All'; results(); if (top && !onAir(top)) countdown(top);
   },

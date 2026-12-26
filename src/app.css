@@ -122,5 +122,5 @@ nav [aria-current]{background:#ccb07c1c;color:var(--gold)!important}.av{backgrou
 .sec{margin-top:44px;display:grid;gap:16px}.sec>h2{font-size:clamp(26px,3vw,36px)}.sec .tiers{margin-top:0}.lead{font-size:clamp(17px,1.5vw,20px);line-height:1.5;max-width:62ch}.big1{font-size:clamp(34px,5vw,62px);line-height:1.06;text-wrap:balance}
 .how{list-style:none;margin:0;padding:0;display:grid;gap:var(--gap);grid-template-columns:repeat(3,minmax(0,1fr))}.how .box{gap:14px}.how img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block}.how h3{font-size:20px;margin-bottom:6px}.hero+.hero{margin-top:var(--gap)}#shows{scroll-margin-top:80px}#how{scroll-margin-top:84px}
 @media(max-width:760px){.how{grid-template-columns:1fr}.how .box{grid-template-columns:92px 1fr;align-items:start}.how img{aspect-ratio:1}.hero .copy>.row>*{flex:1 1 auto}}
-.hero>img,.card .pic img,.item img,.how img,#week img{filter:saturate(.62) sepia(.14)}.join>img{object-position:50% 22%!important}
+.hero>img,.card .pic img,.item img,.how img,#week img{filter:saturate(.62) sepia(.14)}.join>img{object-position:50% 42%!important}@media(max-width:900px){.join{min-height:620px}.join>img{object-position:50% 0!important;height:86%}}
 .fl{flex:none}footer span{max-width:60ch}
