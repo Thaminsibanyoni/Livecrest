@@ -5,7 +5,7 @@ import { one, q } from './db.js';
 import { Bad, audit, need, open, seal } from './security.js';
 import { notify } from './notify.js';
 // Money. Only the Super Admin sees or approves payouts. Every sale and refund is written by the database into an
-// append-only ledger (see schema.sql). A performer gets dj_share (70% by default) of each ticket amount after refunds;
+// append-only ledger (see schema.sql). A performer gets dj_share (65% by default) of each ticket amount after refunds;
 // Livecrest keeps the rest, out of which card fees are paid. This file never sends money: the Super Admin makes the
 // bank transfer and records the bank reference it gets back.
 export const money = Router();
@@ -20,7 +20,7 @@ money.get('/admin/money', need('admin'), async (_r, res) => {
     coalesce(sum(performer) FILTER(WHERE kind IN('sale','refund')),0)::int AS performers,
     coalesce(sum(platform) FILTER(WHERE kind IN('sale','refund')),0)::int AS livecrest_before_fees,
     coalesce(-sum(platform) FILTER(WHERE kind='fee'),0)::int AS card_fees FROM ledger`);
-  const shows = await q(`SELECT e.id,e.title,e.dj_name,e.status,e.ends_at,coalesce(e.dj_share,0.7)::real AS share,
+  const shows = await q(`SELECT e.id,e.title,e.dj_name,e.status,e.ends_at,coalesce(e.dj_share,0.65)::real AS share,
     coalesce(sum(l.gross) FILTER(WHERE l.kind IN('sale','refund')),0)::int AS gross,
     coalesce(sum(l.performer) FILTER(WHERE l.kind IN('sale','refund')),0)::int AS performer,
     coalesce(sum(l.platform) FILTER(WHERE l.kind IN('sale','refund')),0)::int AS platform,

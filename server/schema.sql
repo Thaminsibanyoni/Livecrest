@@ -93,8 +93,8 @@ BEGIN
   IF NEW.status = 'paid' AND OLD.status IS DISTINCT FROM 'paid' THEN
     INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform)
     SELECT 'sale:'||NEW.id||':'||s.event_id,'sale',NEW.id,s.event_id,e.dj_id,s.share,
-      round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int,
-      s.share-round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int
+      round(s.share::numeric*coalesce(e.dj_share,0.65)::numeric)::int,
+      s.share-round(s.share::numeric*coalesce(e.dj_share,0.65)::numeric)::int
     FROM seats s JOIN events e ON e.id=s.event_id WHERE s.order_id=NEW.id ON CONFLICT(ref) DO NOTHING;
   END IF;
   IF NEW.fee IS NOT NULL AND OLD.fee IS DISTINCT FROM NEW.fee THEN
@@ -108,7 +108,7 @@ CREATE OR REPLACE FUNCTION ledger_refund() RETURNS trigger LANGUAGE plpgsql AS $
 DECLARE pid uuid; sh numeric; pf int;
 BEGIN
   IF NEW.event_id IS NULL THEN RETURN NEW; END IF;
-  SELECT e.dj_id, coalesce(e.dj_share,0.7)::numeric INTO pid, sh FROM events e WHERE e.id=NEW.event_id;
+  SELECT e.dj_id, coalesce(e.dj_share,0.65)::numeric INTO pid, sh FROM events e WHERE e.id=NEW.event_id;
   pf := round(NEW.amount::numeric*sh)::int;
   INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform,note) VALUES('refund:'||NEW.id,'refund',NEW.order_id,NEW.event_id,pid,-NEW.amount,-pf,-NEW.amount+pf,NEW.why) ON CONFLICT(ref) DO NOTHING;
   RETURN NEW;
@@ -118,11 +118,11 @@ CREATE TRIGGER refunds_ledger AFTER INSERT ON refunds FOR EACH ROW EXECUTE FUNCT
 -- Paid before this change: write the same rows once, skipping any already there.
 INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform)
   SELECT 'sale:'||o.id||':'||s.event_id,'sale',o.id,s.event_id,e.dj_id,s.share,
-    round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int, s.share-round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int
+    round(s.share::numeric*coalesce(e.dj_share,0.65)::numeric)::int, s.share-round(s.share::numeric*coalesce(e.dj_share,0.65)::numeric)::int
   FROM seats s JOIN orders o ON o.id=s.order_id JOIN events e ON e.id=s.event_id WHERE o.status IN('paid','refunded') ON CONFLICT(ref) DO NOTHING;
 INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform,note)
-  SELECT 'refund:'||r.id,'refund',r.order_id,r.event_id,e.dj_id,-r.amount,-round(r.amount::numeric*coalesce(e.dj_share,0.7)::numeric)::int,
-    -r.amount+round(r.amount::numeric*coalesce(e.dj_share,0.7)::numeric)::int,r.why
+  SELECT 'refund:'||r.id,'refund',r.order_id,r.event_id,e.dj_id,-r.amount,-round(r.amount::numeric*coalesce(e.dj_share,0.65)::numeric)::int,
+    -r.amount+round(r.amount::numeric*coalesce(e.dj_share,0.65)::numeric)::int,r.why
   FROM refunds r JOIN events e ON e.id=r.event_id WHERE r.event_id IS NOT NULL ON CONFLICT(ref) DO NOTHING;
 -- Payouts: one per show, opened when the show ends. The amount is the performer's share at approval, then kept.
 CREATE TABLE IF NOT EXISTS payouts(

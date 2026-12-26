@@ -106,7 +106,7 @@ function wire() {
   ns?.close(); ns = null; if (!me) return; const got = n => { me.unread = (me.unread || 0) + 1; badge(); toast(n.body); if (location.hash === '#alerts') route(); }; if (window.LIVE_DEMO) { LIVE_DEMO.notices?.(got); return; }
   const w = ns = new WebSocket(location.origin.replace(/^http/, 'ws') + '/notify'); w.onopen = () => { nw = 1000; }; w.onmessage = e => got(JSON.parse(e.data)); w.onclose = () => { if (ns === w) setTimeout(() => ns === w && wire(), nw = Math.min(60000, nw * 2)); };
 }
-async function hello() { const r = await api('/auth/me'), was = me?.id; me = r.user; site = { notice: r.notice || '', passOff: r.passOff ?? .2, djShare: r.djShare ?? .7, stdMin: r.stdMin ?? 10000, stdHour: r.stdHour ?? 2500, vipMin: r.vipMin ?? 80000, vipHour: r.vipHour ?? 20000, demos: r.demos !== false, uploads: !!r.uploads, company: r.company || {} }; if (me?.id !== was) wire(); }
+async function hello() { const r = await api('/auth/me'), was = me?.id; me = r.user; site = { notice: r.notice || '', passOff: r.passOff ?? .2, djShare: r.djShare ?? .65, stdMin: r.stdMin ?? 10000, stdHour: r.stdHour ?? 2500, vipMin: r.vipMin ?? 80000, vipHour: r.vipHour ?? 20000, demos: r.demos !== false, uploads: !!r.uploads, company: r.company || {} }; if (me?.id !== was) wire(); }
 window.APP = { async refresh() { events = []; me = null; await hello(); route(); } };
 $('#skip').onclick = e => { e.preventDefault(); main.focus(); };
 // The prices follow the length of the show.

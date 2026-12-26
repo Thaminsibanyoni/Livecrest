@@ -125,10 +125,10 @@ test('tickets: promo, upgrade and giving a ticket all keep the seat count right'
   assert.equal((await call('/tickets/give', { ticket: t.ticket, handle: '@' + hw }, u.c)).s, 200); assert.equal((await call('/watch', { event: e }, u.c)).s, 403); assert.equal((await call('/watch', { event: e }, w.c)).s, 200); assert.equal((await call('/tickets/give', { ticket: t.ticket, handle: (await call('/auth/me', null, u.c)).j.user.handle }, w.c)).s, 409, 'only once');
 });
 test('a cancelled show refunds everyone exactly once', async () => {
-  const { refunded } = await import('../server/shop.js'), a = await user('adm6', 'admin'), u = await user('sadfan'), e = await event(); await call('/orders', { event: e, tier: 'vip' }, u.c); assert.equal((await call('/admin/events/cancel', { id: e }, u.c)).s, 403);
+  const { refunded } = await import('../server/shop.js'), a = await user('adm6', 'admin'), u = await user('sadfan'), e = await event(); await q('UPDATE events SET price_vip=80000 WHERE id=$1', [e]); await call('/orders', { event: e, tier: 'vip' }, u.c); assert.equal((await call('/admin/events/cancel', { id: e }, u.c)).s, 403);
   assert.equal((await call('/admin/events/cancel', { id: e }, a.c)).j.refunds, 1); assert.equal((await call('/admin/events/cancel', { id: e }, a.c)).s, 409); assert.equal((await call('/watch', { event: e }, u.c)).s, 403); assert.ok((await call('/notices', null, u.c)).j.notices.some(n => /cancelled/.test(n.body)));
-  const r = await one('SELECT * FROM refunds WHERE event_id=$1', [e]); assert.equal(r.amount, 15000); assert.equal((await call('/admin/refund', { id: r.id }, a.c)).s, 503); const two = await Promise.all([1, 2].map(() => call('/admin/refund', { id: r.id, byHand: true }, a.c))); assert.deepEqual(two.map(x => x.s).sort(), [200, 409]);
-  assert.equal((await one('SELECT status FROM orders WHERE id=$1', [r.order_id])).status, 'refunded'); await refunded(r.order_id, 15000, true); assert.equal((await call('/orders', null, u.c)).j.orders[0].back, 15000);
+  const r = await one('SELECT * FROM refunds WHERE event_id=$1', [e]); assert.equal(r.amount, 80000); assert.equal((await call('/admin/refund', { id: r.id }, a.c)).s, 503); const two = await Promise.all([1, 2].map(() => call('/admin/refund', { id: r.id, byHand: true }, a.c))); assert.deepEqual(two.map(x => x.s).sort(), [200, 409]);
+  assert.equal((await one('SELECT status FROM orders WHERE id=$1', [r.order_id])).status, 'refunded'); await refunded(r.order_id, 80000, true); assert.equal((await call('/orders', null, u.c)).j.orders[0].back, 80000);
 });
 test('settings: devices, password, download and delete', async () => {
   const u = await user('setta'), o = await user('othr'), t = S.token(); await q(`INSERT INTO sessions(hash,user_id,expires_at,agent) VALUES($1,$2,now()+interval '1 hour','Old phone')`, [S.sha(t), u.id]); const old = (await call('/settings/devices', null, u.c)).j.devices.find(d => !d.here);
@@ -234,14 +234,14 @@ test('team roles: each role sees only its own sections; team and audit are for t
   const log = (await call('/admin/audit?action=team_invited', null, sa.c)).j.rows; assert.ok(log.some(x => x.action === 'team_invited'));
   assert.ok((await call('/admin/audit', null, sa.c)).j.rows.some(x => x.action === 'team_role'));
 });
-test('money: sales split 70/30 in a ledger that cannot be edited; refunds reverse their share', async () => {
-  const sa = await user('sa-m', 'admin'), dj = await user('djm', 'dj'), fan = await user('fanm'), e = await event({ dj: dj.id });
+test('money: sales split 65/35 in a ledger that cannot be edited; refunds reverse their share', async () => {
+  const sa = await user('sa-m', 'admin'), dj = await user('djm', 'dj'), fan = await user('fanm'), e = await event({ dj: dj.id }); await q('UPDATE events SET price_vip=80000 WHERE id=$1', [e]);
   assert.equal((await call('/orders', { event: e, tier: 'vip' }, fan.c)).s, 200);
   const o = await one('SELECT id FROM orders WHERE user_id=$1 AND event_id=$2', [fan.id, e]), [s1] = await q("SELECT gross,performer,platform FROM ledger WHERE kind='sale' AND order_id=$1", [o.id]);
-  assert.deepEqual([s1.gross, s1.performer, s1.platform], [15000, 10500, 4500], 'R150 VIP: performer 70% (R105), Livecrest 30% (R45)');
+  assert.deepEqual([s1.gross, s1.performer, s1.platform], [80000, 52000, 28000], 'R800 VIP: performer 65% (R520), Livecrest 35% (R280)');
   await assert.rejects(q("UPDATE ledger SET gross=1 WHERE kind='sale'"), /append-only/); await assert.rejects(q("DELETE FROM ledger WHERE kind='sale'"), /append-only/);
   const [rf0] = await q(`INSERT INTO refunds(id,order_id,event_id,amount,why) VALUES(gen_random_uuid(),$1,$2,5000,'test') RETURNING id`, [o.id, e]), [rf] = await q('SELECT gross,performer,platform FROM ledger WHERE ref=$1', ['refund:' + rf0.id]);
-  assert.deepEqual([rf.gross, rf.performer, rf.platform], [-5000, -3500, -1500], 'a R50 refund takes back R35 and R15');
+  assert.deepEqual([rf.gross, rf.performer, rf.platform], [-5000, -3250, -1750], 'a R50 refund takes back R32.50 and R17.50');
   await q(`UPDATE events SET status='ended', starts_at=now()-interval '3 days', ends_at=now()-interval '2 days' WHERE id=$1`, [e]);
   const pay = await one('SELECT id,status FROM payouts WHERE event_id=$1', [e]); assert.equal(pay.status, 'waiting');
   assert.equal((await call('/admin/payout/approve', { id: pay.id }, sa.c)).s, 409, 'held for 7 days after the show');
@@ -255,7 +255,7 @@ test('money: sales split 70/30 in a ledger that cannot be edited; refunds revers
   assert.equal((await call('/admin/payout/paid', { id: pay.id, bank_ref: 'EFT-T1' }, sa.c)).s, 200);
   assert.equal((await call('/admin/payout/paid', { id: pay.id, bank_ref: 'EFT-T1' }, sa.c)).s, 409, 'a paid payout cannot be paid twice');
   const money = (await call('/admin/money', null, sa.c)).j, row = money.shows.find(x => x.id === e);
-  assert.deepEqual([row.gross, row.performer, row.platform, row.payout_status, row.bank_ref], [10000, 7000, 3000, 'paid', 'EFT-T1']);
+  assert.deepEqual([row.gross, row.performer, row.platform, row.payout_status, row.bank_ref], [75000, 48750, 26250, 'paid', 'EFT-T1']);
   const fin = await staff('fin-m', 'finance'); assert.equal((await call('/admin/money', null, fin.c)).s, 403, 'finance cannot open the money screen');
   const csv = await fetch(O + '/api/admin/money/export', { headers: { Cookie: sa.c } }); assert.equal(csv.status, 200); assert.match(await csv.text(), /Entry,Date,Type/);
 });
