@@ -101,9 +101,9 @@ test('voice messages: only VIP can send, only the performer can hear, fakes are 
   const hear = c => fetch(O + `/api/voice/${m.id}/sound`, { headers: { Cookie: c } }); assert.equal((await hear(o.c)).status, 404); assert.equal((await hear(v.c)).status, 404); const h = await hear(d.c); assert.equal(h.status, 200); assert.equal(h.headers.get('content-type'), 'audio/webm'); D.w.close(); V.w.close();
 });
 test('admin portal: block a person, pay out only finished shows; others are refused', async () => {
-  const a = await user('adm4', 'admin'), f = await user('rude'), d = await user('djz', 'dj'), e = await event({ dj: d.id }); for (const c of [f.c, d.c]) { assert.equal((await call('/admin/people?q=', null, c)).s, 403); assert.equal((await call('/admin/payout', { id: e }, c)).s, 403); }
+  const a = await user('adm4', 'admin'), f = await user('rude'), d = await user('djz', 'dj'), e = await event({ dj: d.id }); for (const c of [f.c, d.c]) { assert.equal((await call('/admin/people?q=', null, c)).s, 403); assert.equal((await call('/admin/money', null, c)).s, 403); }
   assert.equal((await call('/admin/people?q=rude', null, a.c)).j.people.length, 1); assert.equal((await call('/admin/people?q=%25', null, a.c)).j.people.length, 0); assert.equal((await call('/admin/people', { id: f.id, ban: true }, a.c)).s, 200); assert.equal((await call('/tickets', null, f.c)).s, 401); assert.equal((await call('/admin/people', { id: a.id, ban: true }, a.c)).s, 409);
-  assert.equal((await call('/admin/payout', { id: e }, a.c)).s, 409); await q(`UPDATE events SET status='ended' WHERE id=$1`, [e]); assert.equal((await call('/admin/payout', { id: e }, a.c)).s, 200); assert.equal((await call('/studio', null, d.c)).j.events[0].paid_out, true);
+  await q(`UPDATE events SET status='ended' WHERE id=$1`, [e]); // payouts are covered in the money tests below
 });
 test('follow, notices, likes and blocks work together', async () => {
   const d = await user('zane', 'dj'), f = await user('fola'), hd = (await call('/auth/me', null, d.c)).j.user.handle, hf = (await call('/auth/me', null, f.c)).j.user.handle; assert.ok(hd && hf);
@@ -233,4 +233,42 @@ test('team roles: each role sees only its own sections; team and audit are for t
   // audit trail shows the invite and the role change
   const log = (await call('/admin/audit?action=team_invited', null, sa.c)).j.rows; assert.ok(log.some(x => x.action === 'team_invited'));
   assert.ok((await call('/admin/audit', null, sa.c)).j.rows.some(x => x.action === 'team_role'));
+});
+test('money: sales split 70/30 in a ledger that cannot be edited; refunds reverse their share', async () => {
+  const sa = await user('sa-m', 'admin'), dj = await user('djm', 'dj'), fan = await user('fanm'), e = await event({ dj: dj.id });
+  assert.equal((await call('/orders', { event: e, tier: 'vip' }, fan.c)).s, 200);
+  const o = await one('SELECT id FROM orders WHERE user_id=$1 AND event_id=$2', [fan.id, e]), [s1] = await q("SELECT gross,performer,platform FROM ledger WHERE kind='sale' AND order_id=$1", [o.id]);
+  assert.deepEqual([s1.gross, s1.performer, s1.platform], [15000, 10500, 4500], 'R150 VIP: performer 70% (R105), Livecrest 30% (R45)');
+  await assert.rejects(q("UPDATE ledger SET gross=1 WHERE kind='sale'"), /append-only/); await assert.rejects(q("DELETE FROM ledger WHERE kind='sale'"), /append-only/);
+  const [rf0] = await q(`INSERT INTO refunds(id,order_id,event_id,amount,why) VALUES(gen_random_uuid(),$1,$2,5000,'test') RETURNING id`, [o.id, e]), [rf] = await q('SELECT gross,performer,platform FROM ledger WHERE ref=$1', ['refund:' + rf0.id]);
+  assert.deepEqual([rf.gross, rf.performer, rf.platform], [-5000, -3500, -1500], 'a R50 refund takes back R35 and R15');
+  await q(`UPDATE events SET status='ended', starts_at=now()-interval '3 days', ends_at=now()-interval '2 days' WHERE id=$1`, [e]);
+  const pay = await one('SELECT id,status FROM payouts WHERE event_id=$1', [e]); assert.equal(pay.status, 'waiting');
+  assert.equal((await call('/admin/payout/approve', { id: pay.id }, sa.c)).s, 409, 'held for 7 days after the show');
+  await q(`UPDATE events SET starts_at=now()-interval '9 days', ends_at=now()-interval '8 days' WHERE id=$1`, [e]);
+  assert.equal((await call('/admin/payout/approve', { id: pay.id }, sa.c)).s, 409, 'refund still open');
+  await q("UPDATE refunds SET status='done' WHERE order_id=$1", [o.id]);
+  assert.equal((await call('/admin/payout/approve', { id: pay.id }, sa.c)).s, 409, 'no bank details yet');
+  assert.equal((await call('/studio/payout-account', { holder: 'Thami Test', bank: 'FNB', account: '1234567890' }, dj.c)).j.masked, '•••• 7890');
+  const acc = await one('SELECT account_enc FROM payout_accounts WHERE user_id=$1', [dj.id]); assert.notEqual(acc.account_enc, '1234567890', 'the account number is stored encrypted');
+  assert.equal((await call('/admin/payout/approve', { id: pay.id }, sa.c)).j.status, 'approved');
+  assert.equal((await call('/admin/payout/paid', { id: pay.id, bank_ref: 'EFT-T1' }, sa.c)).s, 200);
+  assert.equal((await call('/admin/payout/paid', { id: pay.id, bank_ref: 'EFT-T1' }, sa.c)).s, 409, 'a paid payout cannot be paid twice');
+  const money = (await call('/admin/money', null, sa.c)).j, row = money.shows.find(x => x.id === e);
+  assert.deepEqual([row.gross, row.performer, row.platform, row.payout_status, row.bank_ref], [10000, 7000, 3000, 'paid', 'EFT-T1']);
+  const fin = await staff('fin-m', 'finance'); assert.equal((await call('/admin/money', null, fin.c)).s, 403, 'finance cannot open the money screen');
+  const csv = await fetch(O + '/api/admin/money/export', { headers: { Cookie: sa.c } }); assert.equal(csv.status, 200); assert.match(await csv.text(), /Entry,Date,Type/);
+});
+test('money: a large payout needs a second Super Admin, and one person cannot approve twice', async () => {
+  const { cfg } = await import('../server/config.js'), old = cfg.payout.secondAbove; cfg.payout.secondAbove = 5000;
+  try {
+    const a1 = await user('sa-x1', 'admin'), a2 = await user('sa-x2', 'admin'), dj = await user('djbig', 'dj'), fan = await user('fanbig'), e = await event({ dj: dj.id });
+    await call('/orders', { event: e, tier: 'vip' }, fan.c); await q(`UPDATE events SET status='ended', starts_at=now()-interval '9 days', ends_at=now()-interval '8 days' WHERE id=$1`, [e]);
+    await call('/studio/payout-account', { holder: 'Big Artist', bank: 'Capitec', account: '9876543210' }, dj.c);
+    const p = await one('SELECT id FROM payouts WHERE event_id=$1', [e]);
+    assert.equal((await call('/admin/payout/approve', { id: p.id }, a1.c)).j.status, 'needs_second');
+    assert.equal((await call('/admin/payout/approve', { id: p.id }, a1.c)).s, 409, 'the same person cannot approve twice');
+    assert.equal((await call('/admin/payout/approve', { id: p.id }, a2.c)).j.status, 'approved');
+    assert.equal((await one('SELECT status FROM payouts WHERE id=$1', [p.id])).status, 'approved');
+  } finally { cfg.payout.secondAbove = old; }
 });

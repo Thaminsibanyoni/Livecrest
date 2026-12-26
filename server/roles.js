@@ -5,7 +5,7 @@ export const ROLES = {
   admin: ['overview', 'sales', 'shows', 'live', 'announce', 'demos', 'people', 'block', 'orders', 'money', 'reports', 'promos', 'settings', 'team', 'audit'],
   ops: ['overview', 'shows', 'live', 'announce'],
   reviewer: ['overview', 'demos'],
-  finance: ['overview', 'sales', 'orders', 'money'],
+  finance: ['overview', 'sales', 'orders'],
   support: ['overview', 'people', 'orders'],
   mod: ['overview', 'reports'],
   analyst: ['overview', 'sales'],

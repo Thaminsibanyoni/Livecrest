@@ -78,3 +78,64 @@ ALTER TABLE applications ADD COLUMN IF NOT EXISTS demo_file uuid;
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK(role IN('fan','dj','admin','ops','reviewer','finance','support','mod','analyst'));
 CREATE INDEX IF NOT EXISTS audit_at ON audit(at DESC);
+-- Money (Phase 2). The ledger is append-only: a correction is a new entry, never an edit. Triggers write it from paid orders and refunds.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS fee int;
+CREATE TABLE IF NOT EXISTS ledger(
+ id bigserial PRIMARY KEY, ref text NOT NULL UNIQUE, kind text NOT NULL CHECK(kind IN('sale','refund','fee')),
+ order_id uuid REFERENCES orders, event_id uuid REFERENCES events, performer_id uuid REFERENCES users,
+ gross int NOT NULL, performer int NOT NULL, platform int NOT NULL, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS ledger_event ON ledger(event_id, kind);
+CREATE OR REPLACE FUNCTION ledger_locked() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'The ledger is append-only. Add a correcting entry instead.'; END $$;
+DROP TRIGGER IF EXISTS ledger_no_change ON ledger;
+CREATE TRIGGER ledger_no_change BEFORE UPDATE OR DELETE ON ledger FOR EACH ROW EXECUTE FUNCTION ledger_locked();
+CREATE OR REPLACE FUNCTION ledger_sale() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.status = 'paid' AND OLD.status IS DISTINCT FROM 'paid' THEN
+    INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform)
+    SELECT 'sale:'||NEW.id||':'||s.event_id,'sale',NEW.id,s.event_id,e.dj_id,s.share,
+      round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int,
+      s.share-round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int
+    FROM seats s JOIN events e ON e.id=s.event_id WHERE s.order_id=NEW.id ON CONFLICT(ref) DO NOTHING;
+  END IF;
+  IF NEW.fee IS NOT NULL AND OLD.fee IS DISTINCT FROM NEW.fee THEN
+    INSERT INTO ledger(ref,kind,order_id,gross,performer,platform,note) VALUES('fee:'||NEW.id,'fee',NEW.id,0,0,-NEW.fee,'card fee') ON CONFLICT(ref) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS orders_ledger ON orders;
+CREATE TRIGGER orders_ledger AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION ledger_sale();
+CREATE OR REPLACE FUNCTION ledger_refund() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE pid uuid; sh numeric; pf int;
+BEGIN
+  IF NEW.event_id IS NULL THEN RETURN NEW; END IF;
+  SELECT e.dj_id, coalesce(e.dj_share,0.7)::numeric INTO pid, sh FROM events e WHERE e.id=NEW.event_id;
+  pf := round(NEW.amount::numeric*sh)::int;
+  INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform,note) VALUES('refund:'||NEW.id,'refund',NEW.order_id,NEW.event_id,pid,-NEW.amount,-pf,-NEW.amount+pf,NEW.why) ON CONFLICT(ref) DO NOTHING;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS refunds_ledger ON refunds;
+CREATE TRIGGER refunds_ledger AFTER INSERT ON refunds FOR EACH ROW EXECUTE FUNCTION ledger_refund();
+-- Paid before this change: write the same rows once, skipping any already there.
+INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform)
+  SELECT 'sale:'||o.id||':'||s.event_id,'sale',o.id,s.event_id,e.dj_id,s.share,
+    round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int, s.share-round(s.share::numeric*coalesce(e.dj_share,0.7)::numeric)::int
+  FROM seats s JOIN orders o ON o.id=s.order_id JOIN events e ON e.id=s.event_id WHERE o.status IN('paid','refunded') ON CONFLICT(ref) DO NOTHING;
+INSERT INTO ledger(ref,kind,order_id,event_id,performer_id,gross,performer,platform,note)
+  SELECT 'refund:'||r.id,'refund',r.order_id,r.event_id,e.dj_id,-r.amount,-round(r.amount::numeric*coalesce(e.dj_share,0.7)::numeric)::int,
+    -r.amount+round(r.amount::numeric*coalesce(e.dj_share,0.7)::numeric)::int,r.why
+  FROM refunds r JOIN events e ON e.id=r.event_id WHERE r.event_id IS NOT NULL ON CONFLICT(ref) DO NOTHING;
+-- Payouts: one per show, opened when the show ends. The amount is the performer's share at approval, then kept.
+CREATE TABLE IF NOT EXISTS payouts(
+ id uuid PRIMARY KEY, event_id uuid NOT NULL UNIQUE REFERENCES events, performer_id uuid REFERENCES users,
+ status text NOT NULL DEFAULT 'waiting' CHECK(status IN('waiting','needs_second','approved','paid','failed','rejected')),
+ amount int, approved_by uuid REFERENCES users, approved_at timestamptz, second_by uuid REFERENCES users,
+ paid_at timestamptz, bank_ref text, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS payouts_bank_ref ON payouts(bank_ref) WHERE bank_ref IS NOT NULL;
+CREATE TABLE IF NOT EXISTS payout_accounts(
+ user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE, holder text NOT NULL, bank text NOT NULL,
+ account_enc text NOT NULL, masked text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE OR REPLACE FUNCTION payout_open() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO payouts(id,event_id,performer_id) VALUES(gen_random_uuid(),NEW.id,NEW.dj_id) ON CONFLICT(event_id) DO NOTHING; RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS events_payout ON events;
+CREATE TRIGGER events_payout AFTER UPDATE OF status ON events FOR EACH ROW WHEN (NEW.status='ended' AND OLD.status IS DISTINCT FROM 'ended') EXECUTE FUNCTION payout_open();
+INSERT INTO payouts(id,event_id,performer_id,status,paid_at)
+  SELECT gen_random_uuid(),id,dj_id,CASE WHEN paid_out_at IS NOT NULL THEN 'paid' ELSE 'waiting' END,paid_out_at FROM events WHERE status='ended' ON CONFLICT(event_id) DO NOTHING;

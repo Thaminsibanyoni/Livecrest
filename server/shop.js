@@ -70,7 +70,7 @@ shop.post('/tickets/give', need(), limit('give', 10, 3600), async (req, res) => 
   await notify([out.u.id], 'tickets', `${req.user.name} gave you a ${out.k.tier === 'vip' ? 'VIP' : 'standard'} ticket for ${out.k.title}.`, 'me-tickets', { actor: req.user.handle }); await audit(req, 'ticket_given', { ticket: out.k.id, to: out.u.id }); res.json({ ok: true, name: out.u.name });
 });
 // Marks an order paid once, whatever number of times Paystack repeats the message.
-export async function settle(ref, amount, currency) {
+export async function settle(ref, amount, currency, fee = null) {
   if (!z.uuid().safeParse(ref).success) return 'unknown';
   const out = await inTx(async t => {
     const es = await t('SELECT * FROM events WHERE id IN(SELECT event_id FROM seats WHERE order_id=$1) ORDER BY id FOR UPDATE', [ref]), [o] = await t('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [ref]);
@@ -83,7 +83,7 @@ export async function settle(ref, amount, currency) {
       if (!['onsale', 'live'].includes(e.status)) return due('show not open'); const [has] = await t('SELECT tier,revoked FROM tickets WHERE user_id=$1 AND event_id=$2', [o.user_id, e.id]);
       if (o.upgrade ? has?.tier !== 'std' || has.revoked : has) return due(o.upgrade ? 'no ticket to upgrade' : 'already has ticket');
     }
-    await t(`UPDATE orders SET status='paid',paid_at=now() WHERE id=$1`, [ref]);
+    await t(`UPDATE orders SET status='paid',paid_at=now(),fee=$2 WHERE id=$1`, [ref, fee == null ? null : Math.round(Number(fee))]);
     if (o.upgrade) { const [k] = await t(`UPDATE tickets SET tier='vip',play_key=NULL WHERE user_id=$1 AND event_id=$2 RETURNING order_id`, [o.user_id, es[0].id]); await t('UPDATE seats SET counts=false WHERE order_id=$1 AND event_id=$2', [k.order_id, es[0].id]); }
     else for (const e of es) await t('INSERT INTO tickets(id,order_id,user_id,event_id,tier) VALUES($1,$2,$3,$4,$5)', [uuid(), ref, o.user_id, e.id, o.tier]);
     const [u] = await t('SELECT email FROM users WHERE id=$1', [o.user_id]);
@@ -101,7 +101,7 @@ export async function paystackHook(req, res) {
   if (m.event === 'charge.success') {
     // Never trust the message alone: ask Paystack directly what was paid.
     const d = await pay.verify(String(m.data?.reference || ''));
-    if (d?.status === 'success') console.log('payment', await settle(d.reference, d.amount, d.currency));
+    if (d?.status === 'success') console.log('payment', await settle(d.reference, d.amount, d.currency, d.fees));
   }
   res.sendStatus(200);
 }

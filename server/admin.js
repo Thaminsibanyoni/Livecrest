@@ -97,7 +97,6 @@ admin.post('/announce', perm('announce'), async (req, res) => {
   const b = z.object({ to: z.enum(['all', 'dj']), text: z.string().trim().min(3).max(280) }).parse(req.body), ids = (await q(`SELECT id FROM users WHERE verified AND NOT banned AND ($1='all' OR role='dj')`, [b.to])).map(r => r.id);
   const n = await notify(ids, 'team', b.text, 'shows'); await audit(req, 'announcement', { to: b.to, n }); res.json({ n });
 });
-admin.post('/payout', perm('money'), async (req, res) => { const id = z.uuid().parse(req.body?.id); if (!(await q(`UPDATE events SET paid_out_at=now() WHERE id=$1 AND status='ended' AND paid_out_at IS NULL RETURNING id,title,dj_id`, [id])).map(e => e.dj_id && notify([e.dj_id], 'team', `Your payout for ${e.title} was sent.`, 'studio-earnings', { once: 'payout' + e.id })).length) throw new Bad(409, 'Only a finished show that is not paid yet can be marked.'); await audit(req, 'payout_marked', { id }); res.json({ ok: true }); });
 admin.get('/people', perm('people'), async (req, res) => {
   const s = z.string().max(80).default('').parse(req.query.q).replace(/[\\%_]/g, '\\$&');
   res.json({ people: await q(`SELECT u.id,u.name,u.handle,u.email,u.role,u.verified,u.banned,u.totp_on,u.created_at,(SELECT count(*)::int FROM tickets WHERE user_id=u.id AND NOT revoked) AS tickets FROM users u WHERE u.name ILIKE $1 OR u.email ILIKE $1 ORDER BY u.created_at DESC LIMIT 50`, ['%' + s + '%']) });

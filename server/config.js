@@ -20,6 +20,8 @@ export const cfg = {
   // Lowest prices, in cents. Listen: R25 an hour, never under R100. VIP: R200 an hour, never under R800.
   stdMin: 10000, stdHour: 2500, vipMin: 80000, vipHour: 20000,
   notice: '', demos: true,
+  // Payouts: a show can be paid this many days after it ends, and a payout of R20 000 or more needs a second Super Admin.
+  payout: { holdDays: 7, secondAbove: 2000000 },
 };
 if (cfg.key.length !== 32) throw Error('ENCRYPTION_KEY must be 64 hex characters. Make one with: openssl rand -hex 32');
 if (prod) {
