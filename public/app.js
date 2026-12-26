@@ -139,7 +139,7 @@ const PAGES = {
   },
   // The TV opens this page. Pressing OK first also lets the TV play sound later.
   async tv() {
-    main.innerHTML = `<section class="tvp"><img class="back" src="img/stage.jpg" alt=""><div class="tvc"><p class="logo"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 13v-2M8 18V6M14 22V2M20 17V7M26 20V4M32 14v-4"/></svg>Livecrest</p><h1>Play your show on this TV</h1><p>Get a code here, then type it on your phone.</p><div><button class="vip" data-do="tvstart" autofocus>Get a code</button></div></div><audio id="aud"></audio></section>`; $('[autofocus]').focus();
+    main.innerHTML = `<section class="tvp"><img class="back" src="img/stage.jpg" alt=""><div class="tvc"><p class="logo"><svg viewBox="8 6 104 104" aria-hidden="true"><path class="sv" d="M15 27v32M30 41v36M90 41v36M105 27v32"/><path d="M45 31v60M60 13v90M75 31v60"/></svg>Livecrest</p><h1>Play your show on this TV</h1><p>Get a code here, then type it on your phone.</p><div><button class="vip" data-do="tvstart" autofocus>Get a code</button></div></div><audio id="aud"></audio></section>`; $('[autofocus]').focus();
   },
   async perform() {
     const a = me ? (await api('/applications/mine')).application : null, S = { pending: 'Your demo is being reviewed', approved: 'The stage is yours', declined: 'Not this time' };
