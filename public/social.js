@@ -110,5 +110,5 @@ $('#skip').onclick = e => { e.preventDefault(); main.focus(); };
 document.addEventListener('input', e => { if (e.target.id !== 'e-hrs') return; const h = +e.target.value || 1; for (const [t, i] of [['std', '#e-ps'], ['vip', '#e-pv']]) { $(i).value = floor(t, h) / 100; $('#e-floor-' + t).textContent = floorNote(t, h); } });
 addEventListener('hashchange', () => { if (dlg.open) dlg.close(); $('#found').hidden = true; route(); });
 if ('serviceWorker' in navigator && !window.LIVE_DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
-const line = () => document.body.classList.toggle('offline', !navigator.onLine); addEventListener('online', () => { line(); hello().then(route).catch(() => {}); }); addEventListener('offline', line); line();
+const line = () => { document.body.classList.toggle('offline', !navigator.onLine); $('#offline').textContent = navigator.onLine ? '' : 'You are offline. We will reconnect by ourselves.'; }; addEventListener('online', () => { line(); hello().then(route).catch(() => {}); }); addEventListener('offline', line); line();
 addEventListener('DOMContentLoaded', () => hello().catch(() => {}).finally(route));

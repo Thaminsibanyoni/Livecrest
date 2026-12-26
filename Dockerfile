@@ -7,5 +7,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY public ./public
+COPY scripts ./scripts
+RUN node scripts/photos.js
 USER node
 CMD ["node", "server/index.js"]
