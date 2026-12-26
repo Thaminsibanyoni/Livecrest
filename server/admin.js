@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { uploads } from './files.js';
 import { cfg, floor } from './config.js';
 import { inTx, one, q } from './db.js';
 import { ffmpeg } from './audio.js';
@@ -17,7 +18,7 @@ admin.get('/', async (_r, res) => {
    coalesce(sum(s.share) FILTER(WHERE o.status='paid'),0)::int-(SELECT coalesce(sum(r.amount),0)::int FROM refunds r JOIN orders o ON o.id=r.order_id WHERE r.event_id=e.id AND o.status='paid') AS gross,(SELECT count(*)::int FROM songs WHERE event_id=e.id) AS songs FROM events e LEFT JOIN seats s ON s.event_id=e.id LEFT JOIN orders o ON o.id=s.order_id GROUP BY e.id ORDER BY e.starts_at LIMIT 300`, [cfg.djShare]);
   res.json({ events: events.map(e => ({ ...e, watching: watching(e.id) })), djShare: cfg.djShare,
     totals: await one(`SELECT (SELECT count(*)::int FROM users) AS members,(SELECT count(*)::int FROM users WHERE created_at>now()-interval '7 days') AS fresh,(SELECT count(*)::int FROM users WHERE role='dj') AS performers,(SELECT count(*)::int FROM tickets WHERE NOT revoked) AS tickets,(SELECT coalesce(sum(amount),0)::int FROM orders WHERE status='paid') AS sales`),
-    ready: { phones: !!cfg.vapid.pub, payments: !!cfg.paystack, email: !!cfg.resend, video: stream.ready(), sound: ffmpeg && stream.ready() },
+    ready: { phones: !!cfg.vapid.pub, payments: !!cfg.paystack, email: !!cfg.resend, uploads: uploads.ready, video: stream.ready(), sound: ffmpeg && stream.ready() },
     applications: await q(`SELECT a.*,u.email FROM applications a JOIN users u ON u.id=a.user_id ORDER BY (a.status='pending') DESC,a.created_at LIMIT 100`),
     djs: await q(`SELECT DISTINCT ON(u.id) u.id,a.stage_name,a.kind FROM users u JOIN applications a ON a.user_id=u.id WHERE u.role='dj' AND a.status='approved'`),
     reported: await q(`SELECT p.id,p.author,p.body,count(*)::int AS n FROM reports r JOIN posts p ON p.id=r.post_id WHERE NOT p.hidden GROUP BY p.id ORDER BY n DESC LIMIT 50`),

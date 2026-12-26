@@ -72,3 +72,5 @@ ALTER TABLE voices ADD COLUMN IF NOT EXISTS may_air boolean NOT NULL DEFAULT fal
 ALTER TABLE voices ADD COLUMN IF NOT EXISTS aired_at timestamptz;
 CREATE TABLE IF NOT EXISTS songs(id uuid PRIMARY KEY, n bigserial, event_id uuid NOT NULL REFERENCES events, artist text NOT NULL, title text NOT NULL, writer text NOT NULL DEFAULT '', own boolean NOT NULL DEFAULT false, played_at timestamptz);
 CREATE INDEX IF NOT EXISTS songs_event ON songs(event_id,n);
+CREATE TABLE IF NOT EXISTS uploads(id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, key text NOT NULL, upload text NOT NULL, size bigint NOT NULL, kind text, state text NOT NULL DEFAULT 'open' CHECK(state IN('open','ready','used')), created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS demo_file uuid;

@@ -116,9 +116,11 @@ const demo = z.string().max(400).refine(s => { try { const u = new URL(s), h = u
 shop.get('/applications/mine', need(), async (req, res) => res.json({ application: await one('SELECT stage_name,status,total,created_at FROM applications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1', [req.user.id]) || null }));
 shop.post('/applications', need(), limit('apply', 5, 3600), async (req, res) => {
   if (!cfg.demos) throw new Bad(403, 'Demos are closed right now.'); const s = (a, b) => z.string().trim().min(a).max(b);
-  const b = z.object({ kind: z.enum(['DJ', 'Artist', 'Band']), stage_name: s(2, 40), province: z.enum(PROV), town: s(2, 60), genre: s(2, 40), demo_url: demo, tracklist: s(10, 3000), followers: z.coerce.number().int().min(0).max(1e8), original: z.boolean(), about: s(10, 1000), local: z.literal(true) }).parse(req.body);
-  const r = await q(`INSERT INTO applications(id,user_id,kind,stage_name,province,town,genre,demo_url,tracklist,followers,original,about) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING RETURNING id`,
-    [uuid(), req.user.id, b.kind, b.stage_name, b.province, b.town, b.genre, b.demo_url, b.tracklist, b.followers, b.original, b.about]);
-  if (!r.length) throw new Bad(409, 'Your demo is already being reviewed.');
+  const b = z.object({ kind: z.enum(['DJ', 'Artist', 'Band']), stage_name: s(2, 40), province: z.enum(PROV), town: s(2, 60), genre: s(2, 40), demo_url: demo.nullish(), demo_file: z.uuid().nullish(), tracklist: s(10, 3000), followers: z.coerce.number().int().min(0).max(1e8), original: z.boolean(), about: s(10, 1000), local: z.literal(true) }).refine(x => !x.demo_url !== !x.demo_file, 'Upload your demo or paste a link.').parse(req.body);
+  const r = await inTx(async t => {
+    if (b.demo_file && !(await t(`UPDATE uploads SET state='used' WHERE id=$1 AND user_id=$2 AND state='ready' AND kind IS NOT NULL RETURNING id`, [b.demo_file, req.user.id])).length) throw new Bad(400, 'Your upload is not finished. Choose the file again.');
+    const x = await t(`INSERT INTO applications(id,user_id,kind,stage_name,province,town,genre,demo_url,tracklist,followers,original,about,demo_file) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING RETURNING id`,
+    [uuid(), req.user.id, b.kind, b.stage_name, b.province, b.town, b.genre, b.demo_url || '', b.tracklist, b.followers, b.original, b.about, b.demo_file || null]);
+    if (!x.length) throw new Bad(409, 'Your demo is already being reviewed.'); return x; });
   await audit(req, 'demo_sent'); await notify(await admins(), 'team', `New demo: ${b.stage_name}, ${b.genre}.`, 'control-demos', { once: 'demo' + r[0].id }); res.json({ ok: true });
 });

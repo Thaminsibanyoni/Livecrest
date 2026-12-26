@@ -12,6 +12,7 @@ export const cfg = {
   admin: (e.ADMIN_EMAIL || '').trim().toLowerCase(),
   resend: e.RESEND_API_KEY, mailFrom: e.MAIL_FROM,
   cf: { account: e.CF_ACCOUNT_ID, token: e.CF_API_TOKEN, customer: e.CF_CUSTOMER_CODE, kid: e.CF_SIGNING_KEY_ID, pem: e.CF_SIGNING_KEY_PEM },
+  s3: { endpoint: e.S3_ENDPOINT, bucket: e.S3_BUCKET, region: e.S3_REGION, id: e.S3_ACCESS_KEY_ID, secret: e.S3_SECRET_ACCESS_KEY, path: e.S3_PATH_STYLE === '1' },
   company: { name: e.COMPANY_NAME, reg: e.COMPANY_REG, address: e.COMPANY_ADDRESS, phone: e.COMPANY_PHONE, email: e.SUPPORT_EMAIL, officer: e.INFORMATION_OFFICER },
   vapid: { pub: e.VAPID_PUBLIC_KEY, key: e.VAPID_PRIVATE_KEY },
   // These can be changed in the Admin portal.
