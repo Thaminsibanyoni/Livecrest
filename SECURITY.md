@@ -26,3 +26,9 @@
 Not covered: screen recording cannot be stopped, a signed video link can be passed on until it ends, and large traffic floods need a service such as Cloudflare in front. No system is unhackable. Before taking serious money, have an independent security tester check the live site.
 
 Keep dependencies current (`npm audit`), restrict who has the Railway, Paystack and Cloudflare logins, and turn on two-step sign-in for all three.
+
+## Show rescue, fan on air and song log
+
+- A failed or unclear signal check never ends a show and never starts a refund. Refunds are only listed; an admin sends each one.
+- A voice message is played to a show only if its sender ticked the box, once, and can then be fetched for two minutes by ticket holders of that show only.
+- The song log download is for admins only, is written to the audit log, and cells that look like formulas are made plain text.

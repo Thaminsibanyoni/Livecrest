@@ -33,7 +33,9 @@ export const stream = {
   ready: () => !!(cfg.cf.customer && cfg.cf.kid && cfg.cf.pem),
   create: async name => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs`, cfg.cf.token, { meta: { name }, recording: { mode: 'automatic', requireSignedURLs: true, timeoutSeconds: 30 } })).result,
   video: async uid => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/${encodeURIComponent(uid)}`, cfg.cf.token)).result,
-  signal: async uid => ['connected', 'reconnected'].includes((await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs/${encodeURIComponent(uid)}`, cfg.cf.token)).result?.status),
+  signal: async uid => await stream.state(uid) === true,
+  // true: arriving, false: known to be gone, null: no clear answer.
+  state: async uid => { const x = (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/live_inputs/${encodeURIComponent(uid)}`, cfg.cf.token)).result?.status, s = typeof x === 'string' ? x : x?.current?.state; return ['connected', 'reconnected'].includes(s) ? true : ['reconnecting', 'client_disconnect', 'ttl_exceeded', 'failed_to_connect', 'failed_to_reconnect'].includes(s) ? false : null; },
   upload: async creator => (await call(`https://api.cloudflare.com/client/v4/accounts/${cfg.cf.account}/stream/direct_upload`, cfg.cf.token, { maxDurationSeconds: 90, requireSignedURLs: true, creator })).result,
   // Signed, expiring link. The raw stream id never reaches a browser.
   sign(uid, secs) {

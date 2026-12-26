@@ -14,7 +14,7 @@ const MAX = { mixing: 25, selection: 20, energy: 20, following: 20, sound: 15 };
 admin.get('/', async (_r, res) => {
   const events = await q(`SELECT e.id,e.title,e.dj_name,e.starts_at,e.status,e.cap_std,e.cap_vip,e.series_name,coalesce(e.dj_share,$1::real) AS share,(e.paid_out_at IS NOT NULL) AS paid_out,(e.stream_uid IS NOT NULL) AS has_stream,
    count(o.id) FILTER(WHERE o.status='paid' AND s.tier='std' AND s.counts)::int AS std, count(o.id) FILTER(WHERE o.status='paid' AND s.tier='vip' AND s.counts)::int AS vip,
-   coalesce(sum(s.share) FILTER(WHERE o.status='paid'),0)::int AS gross FROM events e LEFT JOIN seats s ON s.event_id=e.id LEFT JOIN orders o ON o.id=s.order_id GROUP BY e.id ORDER BY e.starts_at LIMIT 300`, [cfg.djShare]);
+   coalesce(sum(s.share) FILTER(WHERE o.status='paid'),0)::int-(SELECT coalesce(sum(r.amount),0)::int FROM refunds r JOIN orders o ON o.id=r.order_id WHERE r.event_id=e.id AND o.status='paid') AS gross,(SELECT count(*)::int FROM songs WHERE event_id=e.id) AS songs FROM events e LEFT JOIN seats s ON s.event_id=e.id LEFT JOIN orders o ON o.id=s.order_id GROUP BY e.id ORDER BY e.starts_at LIMIT 300`, [cfg.djShare]);
   res.json({ events: events.map(e => ({ ...e, watching: watching(e.id) })), djShare: cfg.djShare,
     totals: await one(`SELECT (SELECT count(*)::int FROM users) AS members,(SELECT count(*)::int FROM users WHERE created_at>now()-interval '7 days') AS fresh,(SELECT count(*)::int FROM users WHERE role='dj') AS performers,(SELECT count(*)::int FROM tickets WHERE NOT revoked) AS tickets,(SELECT coalesce(sum(amount),0)::int FROM orders WHERE status='paid') AS sales`),
     ready: { phones: !!cfg.vapid.pub, payments: !!cfg.paystack, email: !!cfg.resend, video: stream.ready(), sound: ffmpeg && stream.ready() },

@@ -20,9 +20,11 @@ export function start(id, url) {
   if (jobs.has(id) || jobs.size >= 12) return;
   const j = { dir: fs.mkdtempSync(path.join(os.tmpdir(), 'sound-')), tries: 0 }; jobs.set(id, j);
   const go = () => { if (jobs.get(id) !== j) return; const t = Date.now(), p = j.proc = pipe(url(), j.dir); let err = ''; p.stderr.on('data', d => { err = (err + d).slice(-400); }); p.on('error', () => {});
-    p.on('close', () => { if (jobs.get(id) !== j) return; j.tries = Date.now() - t > 60000 ? 0 : j.tries + 1; console.error('sound feed stopped, trying again', err.replace(/https?:\S+/g, '[link]').trim().slice(-160)); setTimeout(go, Math.min(30000, 2000 * 2 ** Math.min(4, j.tries))).unref(); }); };
-  go();
+    p.on('close', () => { if (jobs.get(id) !== j) return; j.tries = Date.now() - t > 60000 ? 0 : j.tries + 1; j.proc = null; console.error('sound feed stopped, trying again', err.replace(/https?:\S+/g, '[link]').trim().slice(-160)); j.next = setTimeout(go, Math.min(30000, 2000 * 2 ** Math.min(4, j.tries))); j.next.unref(); }); };
+  j.go = go; go();
 }
+// After a dropped signal returns: connect again now instead of waiting for the next try.
+export function restart(id) { const j = jobs.get(id); if (!j) return; j.tries = -1; if (j.proc) j.proc.kill('SIGKILL'); else { clearTimeout(j.next); j.go(); } }
 export function stop(id) { const j = jobs.get(id); if (!j) return; jobs.delete(id); j.proc?.kill('SIGKILL'); fs.rm(j.dir, { recursive: true, force: true }, () => {}); }
 export const stopAll = () => [...jobs.keys()].forEach(stop);
 async function sync() {

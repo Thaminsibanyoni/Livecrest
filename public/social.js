@@ -12,7 +12,10 @@ async function suggestRow() { const { people } = await api('/suggest').catch(() 
 const empty = (h, t, b = '') => `<div class="box"><h2>${h}</h2><p>${t}</p>${b}</div>`;
 function personCard(h, name) { show(`<div><h2>${esc(name)}</h2><p class="soft">@${h}</p><div class="row"><button data-do="follow" data-id="${h}">Follow</button><button class="ghost" data-do="blockp" data-id="${h}" data-v="1">Block</button><button class="link" data-do="close">Close</button></div><p class="soft">Blocking hides their comments from you. They are not told.</p></div>`); }
 let clipEye;
+// Remembers for 7 days whose link brought this person, so the performer's count is right even if they buy later.
+const via = { put(h) { try { localStorage.via = JSON.stringify({ h, t: Date.now() }); } catch {} }, get() { try { const x = JSON.parse(localStorage.via); return Date.now() - x.t < 7 * 864e5 ? x.h : null; } catch { return null; } } };
 Object.assign(PAGES, {
+  async go(id) { const r = await api('/link', { event: id }).catch(() => ({})); if (r.handle) via.put(r.handle); location.replace('#show-' + id); },
   async feed(tab = '') {
     if (tab === 'following' && !me) return gate('Follow the performers you love'); if (!['', 'following', 'clips'].includes(tab)) tab = '';
     posts = (await api('/feed' + (tab ? '?tab=' + tab : ''))).posts; const tabs = `<h1 class="sr">Feed</h1><div class="tabs mid" role="navigation" aria-label="Feed">${[['', 'For you'], ['following', 'Following'], ['clips', 'Clips']].map(([k, t]) => `<a href="#feed${k ? '-' + k : ''}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
@@ -80,7 +83,7 @@ async function fillSettings() {
 }
 document.addEventListener('change', guard(async e => { if (e.target.id !== 'set-photo' || !e.target.files[0]) return; const im = await createImageBitmap(e.target.files[0]).catch(() => { throw Error('That photo could not be opened.'); }), m = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 480; c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 480, 480); await api('/settings/photo', { photo: c.toDataURL('image/jpeg', .86).split(',')[1] }); await hello(); toast('Photo saved.'); nav(); fillSettings(); }));
 Object.assign(FORM, {
-  pay: async (_f, d) => { const r = await api('/orders', { ...order, promo: d.promo || null }); if (r.pay) { if (!/^https:\/\/([\w-]+\.)*paystack\.(com|co)\//.test(r.pay)) throw Error('The payment page could not be opened.'); location.href = r.pay; return; } dlg.close(); events = []; toast(order.upgrade ? 'You are VIP now.' : order.pass ? 'Your nights are booked.' : 'You are in. Your ticket is ready.'); if (location.hash === '#me-tickets') route(); else location.hash = 'me-tickets'; },
+  pay: async (_f, d) => { const r = await api('/orders', { ...order, promo: d.promo || null, via: via.get() }); if (r.pay) { if (!/^https:\/\/([\w-]+\.)*paystack\.(com|co)\//.test(r.pay)) throw Error('The payment page could not be opened.'); location.href = r.pay; return; } dlg.close(); events = []; toast(order.upgrade ? 'You are VIP now.' : order.pass ? 'Your nights are booked.' : 'You are in. Your ticket is ready.'); if (location.hash === '#me-tickets') route(); else location.hash = 'me-tickets'; },
   give: async (f, d) => { const r = await api('/tickets/give', { ticket: f.dataset.id, handle: d.handle }); dlg.close(); toast(`${r.name} has your ticket.`); route(); },
   comment: async (f, d) => { if (!d.body) return; const { comment } = await api(`/feed/${f.dataset.id}/comments`, { body: d.body }); $('.cms', f.parentNode).insertAdjacentHTML('beforeend', cmt(comment)); const n = $('[data-do=cms] span', f.closest('.post')); n.textContent = num(+n.textContent.replace(/\D/g, '') + 1); f.reset(); },
   post: async (_f, d) => {
@@ -103,7 +106,7 @@ function wire() {
   ns?.close(); ns = null; if (!me) return; const got = n => { me.unread = (me.unread || 0) + 1; badge(); toast(n.body); if (location.hash === '#alerts') route(); }; if (window.LIVE_DEMO) { LIVE_DEMO.notices?.(got); return; }
   const w = ns = new WebSocket(location.origin.replace(/^http/, 'ws') + '/notify'); w.onopen = () => { nw = 1000; }; w.onmessage = e => got(JSON.parse(e.data)); w.onclose = () => { if (ns === w) setTimeout(() => ns === w && wire(), nw = Math.min(60000, nw * 2)); };
 }
-async function hello() { const r = await api('/auth/me'), was = me?.id; me = r.user; site = { notice: r.notice || '', passOff: r.passOff ?? .2, stdMin: r.stdMin ?? 10000, stdHour: r.stdHour ?? 2500, vipMin: r.vipMin ?? 80000, vipHour: r.vipHour ?? 20000, demos: r.demos !== false, company: r.company || {} }; if (me?.id !== was) wire(); }
+async function hello() { const r = await api('/auth/me'), was = me?.id; me = r.user; site = { notice: r.notice || '', passOff: r.passOff ?? .2, djShare: r.djShare ?? .7, stdMin: r.stdMin ?? 10000, stdHour: r.stdHour ?? 2500, vipMin: r.vipMin ?? 80000, vipHour: r.vipHour ?? 20000, demos: r.demos !== false, company: r.company || {} }; if (me?.id !== was) wire(); }
 window.APP = { async refresh() { events = []; me = null; await hello(); route(); } };
 $('#skip').onclick = e => { e.preventDefault(); main.focus(); };
 // The prices follow the length of the show.

@@ -62,3 +62,13 @@ CREATE INDEX IF NOT EXISTS notices_user ON notices(user_id,created_at DESC);
 CREATE TABLE IF NOT EXISTS push_subs(endpoint text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE, p256dh text NOT NULL, auth text NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key text PRIMARY KEY, value jsonb NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id bigserial PRIMARY KEY, user_id uuid, action text NOT NULL, detail jsonb, ip text, at timestamptz NOT NULL DEFAULT now());
+-- Added after launch: written so that a running database gets them too.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS lost_at timestamptz;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS lost_secs int NOT NULL DEFAULT 0;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS back_part real NOT NULL DEFAULT 0;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS link_visits int NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS via boolean NOT NULL DEFAULT false;
+ALTER TABLE voices ADD COLUMN IF NOT EXISTS may_air boolean NOT NULL DEFAULT false;
+ALTER TABLE voices ADD COLUMN IF NOT EXISTS aired_at timestamptz;
+CREATE TABLE IF NOT EXISTS songs(id uuid PRIMARY KEY, n bigserial, event_id uuid NOT NULL REFERENCES events, artist text NOT NULL, title text NOT NULL, writer text NOT NULL DEFAULT '', own boolean NOT NULL DEFAULT false, played_at timestamptz);
+CREATE INDEX IF NOT EXISTS songs_event ON songs(event_id,n);

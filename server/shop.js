@@ -13,6 +13,8 @@ export const pub = `e.id,e.slug,e.title,e.dj_name,e.genre,e.town,e.blurb,e.lineu
 export const PASS = { nights: 4, get off() { return cfg.passOff; } };
 const taken = async (t, e, tier, not) => (await t(`SELECT count(*)::int n FROM seats s JOIN orders o ON o.id=s.order_id WHERE s.event_id=$1 AND s.tier=$2 AND s.counts AND o.id<>$3 AND ${HELD}`, [e.id, tier, not]))[0].n >= e['cap_' + tier];
 shop.get('/events', async (_q, res) => res.json({ events: (await q(`SELECT ${pub} FROM events e WHERE status IN('onsale','live') AND ends_at>now() ORDER BY starts_at LIMIT 90`)).map(e => ({ ...e, watching: watching(e.id) })) }));
+// A performer's own link. The page tells us it was opened, and later orders say whose link brought the buyer.
+shop.post('/link', limit('link', 30, 600), async (req, res) => { const [e] = await q(`UPDATE events SET link_visits=link_visits+1 WHERE id=$1 AND status IN('onsale','live') RETURNING dj_id`, [z.uuid().parse(req.body?.event)]); res.json({ handle: e?.dj_id ? (await one('SELECT handle FROM users WHERE id=$1', [e.dj_id])).handle : null }); });
 shop.get('/tickets', need(), async (req, res) => res.json({
   tickets: await q(`SELECT t.id AS ticket,t.tier,(t.given_at IS NOT NULL) AS given,${pub} FROM tickets t JOIN events e ON e.id=t.event_id WHERE t.user_id=$1 AND NOT t.revoked ORDER BY e.starts_at DESC LIMIT 100`, [req.user.id]) }));
 shop.get('/orders', need(), async (req, res) => res.json({ orders: await q(`SELECT o.id,o.tier,o.amount,o.status,o.created_at,e.title,o.upgrade,(SELECT count(*)::int FROM seats WHERE order_id=o.id) AS nights,(SELECT coalesce(sum(amount),0)::int FROM refunds WHERE order_id=o.id) AS back,(SELECT bool_and(status='done') FROM refunds WHERE order_id=o.id) AS back_done FROM orders o JOIN events e ON e.id=o.event_id WHERE o.user_id=$1 AND o.status<>'expired' ORDER BY o.created_at DESC LIMIT 100`, [req.user.id]) }));
@@ -43,12 +45,12 @@ async function quote(t, user, b, lock) {
   }
   return { id, es, amount, full };
 }
-const Buy = z.object({ event: z.uuid(), tier: z.enum(['std', 'vip']).default('vip'), pass: z.boolean().default(false), upgrade: z.boolean().default(false), promo: Promo });
+const Buy = z.object({ event: z.uuid(), tier: z.enum(['std', 'vip']).default('vip'), pass: z.boolean().default(false), upgrade: z.boolean().default(false), promo: Promo, via: z.string().max(25).nullish() });
 shop.post('/quote', need(), limit('quote', 40, 600), async (req, res) => { const x = await quote(q, req.user, Buy.parse(req.body), false); res.json({ amount: x.amount, full: x.full, nights: x.es.length }); });
 shop.post('/orders', need(), limit('order', 15, 600), async (req, res) => {
   const b = Buy.parse(req.body), order = await inTx(async t => {
     const x = await quote(t, req.user, b, true); if (x.amount && !cfg.paystack && prod) throw new Bad(503, 'Card payments are not open yet.');
-    await t(`INSERT INTO orders(id,user_id,event_id,tier,amount,upgrade,promo,hold_until) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '15 minutes')`, [x.id, req.user.id, b.event, b.tier, x.amount, b.upgrade, b.promo || null]);
+    await t(`INSERT INTO orders(id,user_id,event_id,tier,amount,upgrade,promo,via,hold_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8::text IS NOT NULL AND NOT $6 AND EXISTS(SELECT 1 FROM events e JOIN users u ON u.id=e.dj_id WHERE e.id=$3 AND u.handle=$8 AND u.id<>$2),now()+interval '15 minutes')`, [x.id, req.user.id, b.event, b.tier, x.amount, b.upgrade, b.promo || null, b.via || null]);
     for (const e of x.es) await t('INSERT INTO seats(order_id,event_id,tier,share) VALUES($1,$2,$3,$4)', [x.id, e.id, b.tier, e.share]); return x;
   });
   // Free orders are confirmed at once. Outside production, without payment keys, paid ones are too.
